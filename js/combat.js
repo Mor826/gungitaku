@@ -30,19 +30,20 @@ window.Gungi.Combat = (function () {
     return false;
   }
 
-  // 標準裁定用の「簡易奇策キーワード」拾い上げ（条件一致時のみ1つだけ付与）
-  function detectTacticBonus(unit, targetHex, orderText, turnNum) {
+  // 標準裁定用の「簡易奇策キーワード」拾い上げ（条件一致時のみ1つだけ付与・軍議放置メタ防止）
+  function detectTacticBonus(unit, targetHex, orderText, turnNum, opts) {
     const text = String(orderText || '');
     const cell = Data.HEX_MAP[targetHex];
     if (!text || !cell) return null;
+    const { isNewOrder = false, moved = false } = opts || {};
 
     if ((cell.terrainId === 'bamboo' || cell.terrainId === 'marsh') && /(伏兵|潜伏|待ち伏せ|竹藪|身を潜)/.test(text)) {
       return { label: '伏兵の工夫', value: 5 };
     }
-    if (turnNum >= 3 && turnNum <= 6 && /(夜襲|奇襲|急襲|硝煙|北風)/.test(text)) {
+    if ((isNewOrder || moved) && turnNum >= 3 && turnNum <= 6 && /(夜襲|奇襲|急襲|硝煙|北風)/.test(text)) {
       return { label: '夜闇・奇襲の工夫', value: 6 };
     }
-    if (/(陽動|牽制|側面|裏取り|回り込|挟撃)/.test(text)) {
+    if ((isNewOrder || moved) && /(陽動|牽制|側面|裏取り|回り込|挟撃)/.test(text)) {
       return { label: '陽動・機動の工夫', value: 5 };
     }
     if (isNearCivilianArea(targetHex) && /(民家|延焼|避難|保護|消火)/.test(text)) {

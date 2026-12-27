@@ -507,7 +507,7 @@ ${gm.personaPrompt}
     );
 
     let virtueDelta = 0;
-    let virtueReason = '';
+    const virtueReasons = [];
 
     const plannedPlayerHexes = {};
     const playerMeta = {};
@@ -648,8 +648,11 @@ ${gm.personaPrompt}
         { isFormalOrder, effAmmo, coopInfo: coopMap[u.id] }
       );
       const mods = [...built.mods];
-      // オフライン標準裁定でも代表的な奇策キーワードを条件一致時に1つ拾い上げ
-      const tacticBonus = Combat.detectTacticBonus(u, targetHex, activeOrder, tx.nextTurn);
+      // オフライン標準裁定でも代表的な奇策キーワードを条件一致時に1つ拾い上げ（軍議放置メタ防止）
+      const tacticBonus = Combat.detectTacticBonus(u, targetHex, activeOrder, tx.nextTurn, {
+        isNewOrder: Boolean(incoming),
+        moved: targetHex !== u.hex
+      });
       if (tacticBonus) mods.push(tacticBonus);
       const totalMod = mods.reduce((s, m) => s + m.value, 0);
       const isCoop = built.isCoop;
@@ -686,10 +689,10 @@ ${gm.personaPrompt}
 
       const morDelta = result === 'CRIT' ? 10 : result === 'SUCCESS' ? 3 : result === 'FAIL' ? -6 : -14;
 
-      // 徳の増減（小荷駄スパム防止：弾薬90%未満への補給のみ＋民家配慮は市街地近傍初回のみ＋不徳は独立判定）
+      // 徳の増減（小荷駄スパム防止：弾薬90%未満への補給のみ＋民家配慮は市街地近傍初回のみ＋不徳は独立判定・理由結合）
       if (supplyUnitIds.has(u.id) && u.ammo < 90) {
         virtueDelta += 3;
-        virtueReason = '弾薬を消耗した前線部隊へ小荷駄隊を派遣し兵站を支えた';
+        virtueReasons.push(`${u.short}へ小荷駄隊を派遣し兵站を支えた`);
       } else if (
         /(民家|延焼|救援|避難|保護)/.test(activeOrder) &&
         Combat.isNearCivilianArea(targetHex) &&
@@ -699,11 +702,11 @@ ${gm.personaPrompt}
         virtueDelta += 3;
         civilianVirtueThisTurn += 3;
         state.flags.civilianVirtueAwardedUnits.push(u.id);
-        virtueReason = `${u.short}が市街地近傍で民家延焼の回避・保護に配慮した`;
+        virtueReasons.push(`${u.short}が市街地近傍で民家延焼の回避・保護に配慮した`);
       }
       if (/(玉砕|焼き払|無差別)/.test(activeOrder)) {
         virtueDelta -= 6;
-        virtueReason = '無謀な玉砕や市街への強硬策を命じた';
+        virtueReasons.push(`${u.short}へ無謀な玉砕や市街への強硬策を命じた`);
       }
 
       diceRolls.push({
@@ -800,24 +803,45 @@ ${gm.personaPrompt}
 
       let extraMorale = 0;
       if (sr) {
+        // 交戦中の味方から最寄り部隊を優先対象に（配列先頭固定の偏りを解消）
+        const pickVictim = () => {
+          if (!engagedPlayers.length) return null;
+          let best = engagedPlayers[0];
+          let bestD = Hex.distance(eHex, plannedPlayerHexes[best.id] || best.hex);
+          for (let k = 1; k < engagedPlayers.length; k++) {
+            const p = engagedPlayers[k];
+            const d = Hex.distance(eHex, plannedPlayerHexes[p.id] || p.hex);
+            if (d < bestD) {
+              bestD = d;
+              best = p;
+            }
+          }
+          return best;
+        };
+
         if (sr.result === 'CRIT') {
           enemyCritUnits.push(sr);
           extraMorale += 8;
-          // 敵大成功：射程内の幕府部隊へ追加損耗！
           if (engaged) {
-            const victim = engagedPlayers[0];
+            const victim = pickVictim();
             const vUpd = unitUpdates.find((x) => x.id === victim.id);
             if (vUpd) vUpd.strengthDelta -= 14;
             secretLogs.push(`【衝立裏ロール】${e.name}：出目${sr.roll}（大成功！）→ ${victim.short}へ猛攻（追加損耗-14）！`);
           } else {
             secretLogs.push(`【衝立裏ロール】${e.name}：出目${sr.roll}（大成功！）→ 機動・陣形立て直しに成功！`);
           }
+        } else if (sr.result === 'SUCCESS' && engaged) {
+          // 敵成功時も実戦圧力を反映（激戦モードの目標値48化による攻撃強化を実体化！）
+          const victim = pickVictim();
+          const vUpd = unitUpdates.find((x) => x.id === victim.id);
+          const extraPress = state.difficulty === 'hard' ? 5 : 3;
+          if (vUpd) vUpd.strengthDelta -= extraPress;
         } else if (sr.result === 'FUMBLE') {
           enemyFumbleUnits.push(sr);
           dmg += 10; // 敵自損・誤射混乱
           extraMorale -= 10;
           if (engaged) {
-            const lucky = engagedPlayers[0];
+            const lucky = pickVictim();
             const lUpd = unitUpdates.find((x) => x.id === lucky.id);
             if (lUpd && lUpd.strengthDelta < 0) lUpd.strengthDelta = Math.min(0, lUpd.strengthDelta + 10);
             secretLogs.push(`【衝立裏ロール】${e.name}：出目${sr.roll}（大失敗！）→ 装填ミス・混乱により自損-10＆攻撃不発！`);
@@ -901,7 +925,7 @@ ${gm.personaPrompt}
       gm_narration: narrations,
       unit_updates: unitUpdates,
       virtue_delta: virtueDelta,
-      virtue_reason: virtueReason || '大きな徳の増減なし',
+      virtue_reason: virtueReasons.length ? virtueReasons.join(' ／ ') : '大きな徳の増減なし',
       messenger_reports: reports,
       arbiter_secret_log: secretLogs
     };

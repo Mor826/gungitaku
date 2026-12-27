@@ -358,7 +358,7 @@ window.Gungi.State = (function () {
       }
     }
 
-    // パス2：検証済み移動と損耗・士気・弾薬・信頼を一括適用
+    // パス2：検証済み移動と損耗・士気・弾薬・信頼を一括適用（移動先スタック上限2チェック付き）
     for (const upd of updates) {
       const unit = allUnits.find((u) => u.id === upd.id);
       if (!unit) continue;
@@ -368,7 +368,15 @@ window.Gungi.State = (function () {
       }
 
       if (approvedMoves[unit.id]) {
-        unit.hex = approvedMoves[unit.id];
+        const dest = approvedMoves[unit.id];
+        const isPlayer = state.truth.playerUnits.some((p) => p.id === unit.id);
+        const sameSide = isPlayer ? state.truth.playerUnits : state.truth.enemyUnits;
+        const occ = sameSide.filter((x) => x.id !== unit.id && x.strength > 0 && x.hex === dest).length;
+        if (occ < 2) {
+          unit.hex = dest;
+        } else {
+          validationNotes.push(`[補正] ${unit.name}の移動先(${dest})がスタック上限2のため現在地留置`);
+        }
       }
 
       const strDelta = Utils.clamp(
@@ -622,6 +630,7 @@ window.Gungi.State = (function () {
     state.ending = buildEnding(state, resultType, reason);
     Storage.recordEnd(resultType, state.virtue, {
       tsuResult: state.flags.tsuResult,
+      tosaResult: state.flags.tosaResult,
       difficulty: state.difficulty || 'normal'
     });
     if (state.ending.wakaOchi && state.ending.wakaOchi.startsWith('「')) {

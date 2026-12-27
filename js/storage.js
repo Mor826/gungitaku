@@ -75,6 +75,7 @@ window.Gungi.Storage = {
         hardWins: 0,
         endings: [],
         tsuBranches: [],
+        tosaBranches: [],
         wakaCollection: [],
         archiveUnlocked: false,
         bestVirtue: 50
@@ -88,6 +89,7 @@ window.Gungi.Storage = {
         hardWins: 0,
         endings: [],
         tsuBranches: [],
+        tosaBranches: [],
         wakaCollection: [],
         archiveUnlocked: false,
         bestVirtue: 50
@@ -107,6 +109,10 @@ window.Gungi.Storage = {
     if (resultType && !meta.endings.includes(resultType)) meta.endings.push(resultType);
     if (extra && extra.tsuResult && !meta.tsuBranches.includes(extra.tsuResult)) {
       meta.tsuBranches.push(extra.tsuResult);
+    }
+    if (!Array.isArray(meta.tosaBranches)) meta.tosaBranches = [];
+    if (extra && extra.tosaResult && !meta.tosaBranches.includes(extra.tosaResult)) {
+      meta.tosaBranches.push(extra.tosaResult);
     }
     if (typeof virtue === 'number' && virtue > (meta.bestVirtue || 0)) meta.bestVirtue = virtue;
     try {

@@ -476,8 +476,14 @@ window.Gungi.UI = (function () {
   function renderBriefingPane(state, onApplyPreset, preserveInputs) {
     const gm = GMs.find((g) => g.id === state.gmId) || GMs[0];
     document.getElementById('briefing-intro').textContent = Data.SCENARIO.intro;
+    const hardNote =
+      state.difficulty === 'hard'
+        ? gm.id === 'takase'
+          ? '<div class="small" style="color:#fca5a5; margin-top:4px;">🔥 「おっ、激戦モードで行くのか次郎！ 桃山高台（I5）に薩摩の遊撃隊を追加しておいたぜ、覚悟しろよ！」</div>'
+          : '<div class="small" style="color:#fca5a5; margin-top:4px;">🔥 「激戦設定だな。桃山高台（I5）の薩摩遊撃隊と土佐藩の厳しい参戦閾値——勝率の期待値はかなり下がるぞ。」</div>'
+        : '';
     document.getElementById('briefing-gm-callout').innerHTML =
-      `<strong>🎲 ${esc(gm.name)}（${esc(gm.badge)}）</strong><br/>${esc(gm.intro)}`;
+      `<strong>🎲 ${esc(gm.name)}（${esc(gm.badge)}）</strong><br/>${esc(gm.intro)}${hardNote}`;
 
     const presetEl = document.getElementById('preset-buttons');
     presetEl.innerHTML = Data.PRESET_PLANS.map(
@@ -739,16 +745,20 @@ window.Gungi.UI = (function () {
     if (!body) return;
     const meta = Storage.loadMeta();
     const tsu = meta.tsuBranches || [];
+    const tosa = meta.tosaBranches || [];
     const badge = (ok, label) =>
       `<span class="mod-chip ${ok ? 'pos' : ''}" style="padding:4px 9px; font-size:0.8rem; ${ok ? 'background:#14532d; color:#f0fdf4; border:1px solid #166534;' : 'background:#e8dcc0; color:#5c452d; border:1px solid #bfa77a;'}">${ok ? '✅' : '⬜'} ${label}</span>`;
 
     const wakaList = (meta.wakaCollection || []).length
       ? (meta.wakaCollection || [])
           .map(
-            (w) => `
+            (w, idx) => `
           <div class="waka-composer" style="padding:8px 12px; margin-bottom:8px;">
             <div class="waka-tanzaku" style="margin:2px 0 4px; font-size:0.92rem;">${esc(w.text)}</div>
-            <div class="small" style="color:#5c3a1e;">詠み手：${esc(w.author)} ／ ${esc(w.resultLabel)}（${esc(w.at)}）</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="small" style="color:#5c3a1e;">詠み手：${esc(w.author)} ／ ${esc(w.resultLabel)}（${esc(w.at)}）</div>
+              <button type="button" class="btn-small" data-share-waka="${idx}">🐦 この一首をシェア</button>
+            </div>
           </div>
         `
           )
@@ -775,11 +785,13 @@ window.Gungi.UI = (function () {
       </div>
 
       <div class="manual-sec">
-        <h3>二、津藩（藤堂家）去就3分岐 達成状況</h3>
+        <h3>二、諸藩去就 達成状況（第5刻 津藩 ／ 第6刻 土佐藩）</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
-          ${badge(tsu.includes('ally'), '幕府方へ急行参戦（高徳＆優勢）')}
-          ${badge(tsu.includes('neutral'), '日和見・静観（中庸）')}
-          ${badge(tsu.includes('betray'), '薩長方へ寝返り（低徳・劣勢）')}
+          ${badge(tsu.includes('ally'), '津藩：幕府方へ急行参戦')}
+          ${badge(tsu.includes('neutral'), '津藩：日和見・静観')}
+          ${badge(tsu.includes('betray'), '津藩：薩長方へ寝返り')}
+          ${badge(tosa.includes('neutral'), '土佐藩：静観抑止（高徳＆優勢）')}
+          ${badge(tosa.includes('enemy'), '土佐藩：薩長方へ後出し参戦')}
         </div>
       </div>
 
@@ -788,6 +800,15 @@ window.Gungi.UI = (function () {
         <div style="margin-top:6px;">${wakaList}</div>
       </div>
     `;
+
+    body.querySelectorAll('[data-share-waka]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = (meta.wakaCollection || [])[Number(btn.getAttribute('data-share-waka'))];
+        if (!w) return;
+        const text = `『軍議卓：鳥羽伏見の戦い』OB会館・迷和歌短冊\n${w.text}（詠み手：${w.author}）\n#軍議卓 #大政稟議\n${Config.GAME_URL}`;
+        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      });
+    });
   }
 
   return {
