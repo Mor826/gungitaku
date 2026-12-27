@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="OB会館の卓上で、悪友GMと1d100オープンロール＆TRPG補正を転がしながら45ヘックスZOC戦場を指揮する、幕末ダブルブラインド図上演習シミュレーション。" />
+  <meta property="og:title" content="軍議卓：鳥羽伏見の戦い — 略式図上演習" />
+  <meta property="og:description" content="文字数制限の自由記述命令×5軸隠し性格×二隊協同作戦×中盤増援（桑名藩・津藩）×敗者の余興『和歌』。標準裁定（オフライン）とGemini AI自由裁定の両対応。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mor826.github.io/gungitaku/" />
+  <meta property="og:image" content="https://mor826.github.io/gungitaku/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://mor826.github.io/gungitaku/og-image.jpg" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2323170e'/%3E%3Cpolygon points='32,6 56,22 50,58 14,58 8,22' fill='%23f6eed8' stroke='%23c89b3c' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='26' font-weight='bold' fill='%2324180d' font-family='serif'%3E軍%3C/text%3E%3C/svg%3E" />
+  <title>軍議卓：鳥羽伏見の戦い — 略式図上演習</title>
+  <link rel="stylesheet" href="style.css?v=20261227v100" />
+</head>
+<body>
+  <!-- 上部固定ヘッダー（OB会館卓上バー） -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-koma">軍</span>
+      <div>
+        <h1 class="brand-title">軍議卓：鳥羽伏見の戦い</h1>
+        <div class="brand-sub" id="turn-label">開戦前（軍議）</div>
+      </div>
+    </div>
+
+    <div class="top-status">
+      <span class="pill" id="pill-turn">刻：0 / 8</span>
+      <span class="pill pill-mode" id="pill-mode" title="クリックで裁定モード・GM・音声設定を開く">🎲 標準裁定（オフライン）</span>
+      <button class="btn-icon" id="btn-open-manual" title="公式ルールブック（説明書）を開く">📖 説明書</button>
+      <button class="btn-icon" id="btn-open-records" title="OB会館・戦績帳と迷和歌コレクション">🏆 戦績</button>
+      <button class="btn-icon hidden" id="btn-open-archive" title="クリア特典：OB会館 軍学同好会 手引書">📘 特典</button>
+      <button class="btn-icon" id="btn-open-settings" title="GM・AI裁定・音声・セーブ設定">⚙️ 設定</button>
+      <button class="btn-icon" id="btn-mute" title="音声 ON/OFF">🔊</button>
+      <button class="btn-icon" id="btn-reset" title="最初からやり直す">↺</button>
+    </div>
+  </header>
+
+  <!-- メイン卓上エリア（PC 2カラム / モバイルタブ切替） -->
+  <main class="table-layout">
+    <!-- 左カラム：和紙45ヘックス戦況図＋ダイストレイ＋拠点詳細 -->
+    <section class="pane pane-map active-mobile" data-mobile-pane="map">
+      <div class="map-header">
+        <div class="map-title-group">
+          <span class="map-badge" id="map-view-badge">次郎の戦況図（伝令報告ベース）</span>
+          <span class="map-hint">ヘックスや木駒をタップで詳細・ZOC確認・推測敵駒を配置</span>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="btn-small" id="btn-toggle-map-mode" title="街道絵図と戦術六角（防御/移動値表示）を切替">🗺️ 街道絵図</button>
+          <button class="btn-small hidden" id="btn-toggle-truth">衝立オープン（真の盤面）</button>
+        </div>
+      </div>
+
+      <!-- 終戦後の衝立比較リプレイバー（1刻ごとに次郎の盤面 vs 真の盤面を再生） -->
+      <div class="replay-bar hidden" id="replay-bar">
+        <span class="small" style="font-weight:700; color:#fbbf24;">🎬 衝立リプレイ：</span>
+        <div class="replay-turns" id="replay-turns"></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="map-canvas" width="860" height="540"></canvas>
+      </div>
+
+      <!-- 選択ヘックスのミニパネル -->
+      <div class="node-inspector" id="node-inspector">
+        <span class="muted">和紙戦況図のヘックスや木駒をタップすると地形・防御値・ZOC確認・推測敵駒の配置ができます。</span>
+      </div>
+
+      <!-- 卓上ダイストレイ（TRPG式・補正値内訳チップ付きオープンロール） -->
+      <div class="dice-tray">
+        <div class="dice-tray-head">
+          <span>🎲 卓上ダイストレイ（素出目＋補正 ≧ 目標値 ／ 95+大成功・協同85+・5-大失敗）</span>
+          <span class="muted" id="dice-turn-tag">—</span>
+        </div>
+        <div class="dice-list" id="dice-list">
+          <div class="muted small">開戦後、ここに友人GMのオープンロールと補正内訳チップが転がります。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右カラム：開戦前軍議パネル OR 実況・伝令・閻魔帳タブ -->
+    <section class="pane pane-side" data-mobile-pane="side">
+      <!-- フェイズ0：開戦前軍議パネル（左の和紙ヘックスを見ながら作戦立案） -->
+      <div class="briefing-pane" id="briefing-pane">
+        <div class="briefing-head">
+          <div>
+            <span class="eyebrow">OB会館 卓上図上演習 ／ フェイズ0（左の六角陣図を見ながら作戦立案）</span>
+            <h2>開戦前軍議 ── 初期作戦の指示</h2>
+          </div>
+        </div>
+
+        <div class="briefing-intro" id="briefing-intro"></div>
+        <div class="gm-callout" id="briefing-gm-callout"></div>
+
+        <div class="first-turn-guide" style="margin-bottom:8px;">
+          <span>💡 <strong>初めての方へ：</strong>迷ったら下の「作戦案プリセット」を1つ選び、そのまま一番下の<strong>「🎲 開戦する！」</strong>を押せばOKです！</span>
+        </div>
+
+        <div class="preset-bar">
+          <span class="small">作戦案プリセット：</span>
+          <div id="preset-buttons" class="preset-buttons"></div>
+        </div>
+
+        <div id="briefing-orders" class="briefing-orders"></div>
+      </div>
+
+      <!-- 本戦タブバー -->
+      <div class="side-tabs hidden" id="side-tabs">
+        <button class="side-tab active" data-side-tab="log">🎲 実況・報告</button>
+        <button class="side-tab" data-side-tab="dispatch">✉️ 伝令作成 <span class="badge-count" id="dispatch-count">0/2</span></button>
+        <button class="side-tab" data-side-tab="enma">📓 閻魔帳</button>
+      </div>
+
+      <!-- タブ1：GM実況＆伝令報告書タイムライン -->
+      <div class="side-body hidden" id="tab-log">
+        <div class="first-turn-guide hidden" id="first-turn-guide">
+          <span>💡 <strong>第1刻ガイド：</strong>報告書を読んだら「✉️ 伝令作成」タブで最大2通まで軌道修正（ワンタップ定型文も使えます）を送り、下のボタンで次刻へ進みましょう！</span>
+          <button class="btn-small" id="btn-dismiss-guide">了解</button>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+
+      <!-- タブ2：伝令発遣（毎刻最大2通＋ワンタップ定型文チップ） -->
+      <div class="side-body hidden" id="tab-dispatch">
+        <div class="dispatch-info">
+          <p class="small">
+            毎刻最大<strong>2通</strong>まで発遣可能。<strong>源蔵</strong>は冷静な【伝令所見】つき、<strong>健太</strong>は書状・小荷駄も今刻即着（パニック誤報リスク）。同じ刻に2隊へ連携指示を出すと<strong>二隊協同ボーナス（+15＆85+大成功）</strong>が狙えます！
+          </p>
+        </div>
+
+        <form id="dispatch-form" class="dispatch-form">
+          <div class="form-row">
+            <label for="sel-target-unit">宛先部隊</label>
+            <select id="sel-target-unit"></select>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label for="sel-dispatch-mode">伝達手段</label>
+              <select id="sel-dispatch-mode">
+                <option value="oral">口頭伝令（〜60字・即着・ブレ大）</option>
+                <option value="letter">書状封蝋（〜150字・統制+10）</option>
+                <option value="supply">小荷駄隊（〜100字・弾薬+45＆統制+10）</option>
+              </select>
+            </div>
+            <div>
+              <label for="sel-messenger">担当伝令</label>
+              <select id="sel-messenger"></select>
+            </div>
+          </div>
+          <div class="small muted" id="dispatch-arrival-hint"></div>
+
+          <!-- ワンタップ定型文チップ（ライト層＆スマホ入力補助） -->
+          <div class="quick-chips-wrap">
+            <div class="small muted" style="margin-bottom:4px;">ワンタップ定型文（押してそのまま送信・編集OK）：</div>
+            <div id="quick-order-chips" class="quick-chips"></div>
+          </div>
+
+          <div class="form-row">
+            <div class="label-flex">
+              <label for="txt-order">命令文（自由記述・座標A1〜I5や「第4刻に連携」等も有効）</label>
+              <span class="char-counter" id="char-counter">0 / 60字</span>
+            </div>
+            <textarea id="txt-order" rows="3" maxlength="60" placeholder="例：第4刻、新選組の竹田間道（E3）突撃に合わせて北から援護射撃せよ。"></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-secondary" id="btn-add-dispatch">＋ 伝令を控える</button>
+          </div>
+        </form>
+
+        <div class="queued-box">
+          <div class="queued-head">今刻の発遣予定（<span id="draft-num">0</span> / 2通）</div>
+          <div id="draft-list" class="queued-list"></div>
+        </div>
+
+        <div class="queued-box" id="pending-letters-box" style="display:none;">
+          <div class="queued-head">道中（次刻以降に到着予定の書状・小荷駄）</div>
+          <div id="pending-letters-list" class="queued-list"></div>
+        </div>
+      </div>
+
+      <!-- タブ3：閻魔帳（部隊プロファイリング） -->
+      <div class="side-body hidden" id="tab-enma">
+        <p class="small muted" style="margin-bottom:8px;">
+          各隊の報告やダイス目・補正との違和感から、指揮官の5軸パラメータを推理して付箋を貼れます。メモは自動保存されます。
+        </p>
+        <div id="enma-list" class="enma-list"></div>
+      </div>
+
+      <!-- 共通ターン進行フッター -->
+      <div class="turn-footer" id="turn-footer">
+        <button class="btn-primary" id="btn-next-turn">
+          🥁 軍議完了・開戦する！（第1刻へ）
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 画面下部折りたたみデバッグドロワー（通常hidden：?debug=1または設定ON時のみ表示） -->
+  <section class="debug-drawer collapsed hidden" id="debug-drawer">
+    <div class="debug-bar" id="debug-bar">
+      <span>🔧 審判の秘密ログ（arbiter_secret_log ＆ 真の戦況）</span>
+      <div class="debug-bar-actions">
+        <span class="muted small" id="debug-virtue-peek">裏の徳：50</span>
+        <span class="debug-chevron" id="debug-chevron">▲ 開く</span>
+      </div>
+    </div>
+    <div class="debug-content" id="debug-content">
+      <div class="debug-toolbar">
+        <button class="btn-small" id="btn-debug-truth-map">和紙マップに真の戦況を重ねる：OFF</button>
+        <button class="btn-small" id="btn-copy-full-log">📋 命令・報告・秘密ログを一括コピー</button>
+        <span class="muted small" id="copy-log-status">※開発・チューニング用。</span>
+      </div>
+      <div id="debug-log-body" class="debug-log-body">
+        <div class="muted small">ターンを進めると、ここにAI裁定官の秘密ログが表示されます。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- モバイル専用ボトムナビ -->
+  <nav class="mobile-nav">
+    <button class="mnav-btn active" data-mnav="map">🗺️ 戦況図</button>
+    <button class="mnav-btn" data-mnav="log" id="mnav-log">🎲 実況・軍議</button>
+    <button class="mnav-btn" data-mnav="dispatch">✉️ 伝令</button>
+    <button class="mnav-btn" data-mnav="enma">📓 閻魔帳</button>
+  </nav>
+
+  <!-- モーダル①：GM・AI裁定・音声・セーブ設定 -->
+  <div class="modal-backdrop hidden" id="modal-settings" role="dialog" aria-modal="true" aria-label="卓上設定">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>⚙️ 卓上設定（GM・AI自由裁定・音声・セーブ）</h2>
+        <button class="btn-icon" id="btn-close-settings">✕</button>
+      </div>
+      <div class="settings-body">
+        <div class="form-row">
+          <label for="sel-gm">卓の友人GM（裁定官）</label>
+          <select id="sel-gm"></select>
+          <div class="small muted" id="gm-desc-preview"></div>
+        </div>
+        <hr class="sep" />
+        <div class="form-row">
+          <label for="inp-api-key">✨ AI自由裁定モード：Gemini API キー（任意・未入力でも標準裁定で完結）</label>
+          <input type="password" id="inp-api-key" placeholder="AIza...（未入力ならオフライン標準裁定で動作）" />
+          <label class="checkbox-label small" style="margin-top:4px;">
+            <input type="checkbox" id="chk-session-only" />
+            このタブ限りで保持（タブを閉じたらキーを自動消去：共有PC向け）
+          </label>
+          <div class="api-guide-box">
+            <strong>無料APIキーの取得方法（3ステップ）</strong>
+            <ol>
+              <li><a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio</a> へGoogleアカウントでログイン</li>
+              <li>左メニュー「Get API key」→「Create API key」で無料キーを発行</li>
+              <li><code>AIza...</code> を上欄へ貼って保存（ブラウザからGoogle APIへ直接ヘッダー送信され、外部サーバーには一切保存されません）</li>
+            </ol>
+            <details style="margin-top:6px;">
+              <summary style="cursor:pointer; color:#fbbf24; font-weight:700;">✨ AI自由裁定モードの名勝負リプレイ見本を見る</summary>
+              <div id="sample-ai-replay-box" style="margin-top:6px;"></div>
+            </details>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="label-flex">
+            <label for="sel-model">使用モデル（無料枠は flash 系を選択）</label>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn-small" id="btn-fetch-models">🔍 モデル取得</button>
+              <button type="button" class="btn-small" id="btn-test-model">⚡ 接続テスト</button>
+            </div>
+          </div>
+          <select id="sel-model"></select>
+          <div class="small muted" id="model-fetch-status"></div>
+        </div>
+        <hr class="sep" />
+        <div class="form-row-2">
+          <div>
+            <label>🎵 音声・和風BGM設定</label>
+            <label class="checkbox-label small" style="margin-top:4px;">
+              <input type="checkbox" id="chk-bgm" checked /> 和風BGM（OB会館パーラー風）
+            </label>
+            <label class="checkbox-label small" style="margin-top:4px;">
+              <input type="checkbox" id="chk-se" checked /> 効果音（木駒・ダイス・陣太鼓・鼓）
+            </label>
+          </div>
+          <div>
+            <label for="rng-volume">音量：<span id="vol-label">80%</span></label>
+            <input type="range" id="rng-volume" min="0" max="100" value="80" />
+          </div>
+        </div>
+        <hr class="sep" />
+        <div class="form-row">
+          <label>💾 セーブデータのバックアップ（JSON）</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-secondary" id="btn-export-save">📤 JSON書き出し</button>
+            <button type="button" class="btn-secondary" id="btn-import-save">📥 JSON復元</button>
+            <input type="file" id="inp-import-file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+        <hr class="sep" />
+        <div class="form-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="chk-debug-drawer" />
+            デバッグドロワー（審判の秘密ログ・裏の徳）を表示する ※ネタバレ注意
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" id="btn-clear-api-key">キーを消去（標準裁定へ）</button>
+        <button class="btn-primary" id="btn-save-settings">保存して閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル②：終戦・感想戦（AAR：衝立オープン＆敗者の余興・和紙短冊和歌メーカー） -->
+  <div class="modal-backdrop hidden" id="modal-aar" role="dialog" aria-modal="true" aria-label="終戦・感想戦">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">終戦 ── 衝立（ついたて）オープン</span>
+          <h2 id="aar-headline">感想戦（AAR）</h2>
+        </div>
+        <button class="btn-icon" id="btn-close-aar">✕</button>
+      </div>
+
+      <div id="aar-body" class="aar-body"></div>
+
+      <div class="modal-foot">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn-secondary" id="btn-aar-view-truth">🎬 衝立リプレイ再生</button>
+          <button class="btn-secondary" id="btn-aar-share-x">🐦 Xで戦記＆一首をシェア</button>
+          <button class="btn-secondary" id="btn-aar-copy-log">📋 全ログをコピー</button>
+          <button class="btn-secondary" id="btn-aar-open-archive">📘 特典手引書を読む</button>
+        </div>
+        <button class="btn-primary" id="btn-aar-restart">🎲 もう一卓遊ぶ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル③：公式ルールブック（ボードゲーム説明書風） -->
+  <div class="modal-backdrop hidden" id="modal-manual" role="dialog" aria-modal="true" aria-label="公式ルールブック">
+    <div class="modal-card modal-wide manual-card">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">同梱小冊子 ── 一般向け卓上図上演習遊具（Ver 1.0）</span>
+          <h2>📖 『軍議卓：鳥羽伏見の戦い』公式ルールブック</h2>
+        </div>
+        <button class="btn-icon" id="btn-close-manual">✕</button>
+      </div>
+
+      <div class="manual-body">
+        <section class="manual-sec">
+          <h3>一、本遊具の背景と勝敗（全八刻・45ヘックスZOC）</h3>
+          <p>
+            本遊具は、慶応四年正月三日の<strong>鳥羽伏見の戦い</strong>において、<strong>幕府軍が徳をもって薩長軍を収め、内乱を未然に防いだ史実</strong>が続く「もう一つの21世紀」のOB会館で遊ばれている、双方秘匿（ダブルブラインド）方式の卓上図上演習である。
+          </p>
+          <ul>
+            <li><strong>勝利条件</strong>：敵前線陣地<strong>「城南宮（I1）」または「御香宮（I4）」を奪取（敵排除で即大勝）</strong>、あるいは第八刻終了時に要衝<strong>「小枝橋（G1）」と「伏見奉行所（G4）」の両方を確保</strong>する。</li>
+            <li><strong>敗北条件</strong>：本陣<strong>「淀城（A3）」の陥落</strong>、または幕府軍全隊の総崩れ。</li>
+            <li><strong>ZOC（支配領域）</strong>：部隊の周囲6ヘックスは支配領域（ZOC）となり、敵が進入すると足止めされる。戦線に隙間が空くと側面突破を許し、逆に敵を2方向から挟めば<strong>側面挟撃（+12）</strong>が乗る。</li>
+            <li><strong>中盤増援と「徳」</strong>：第四刻に<strong>桑名藩（雷神隊・移動3）</strong>が千両松（C4）へ急行到着。第五刻には<strong>津藩（藤堂家）</strong>がここまでの<strong>戦況と裏の『徳』評価</strong>に応じて「幕府方参戦（中書島D5へ急行）／静観／薩長方へ寝返り（山崎口A5）」の3通りに動く！</li>
+          </ul>
+        </section>
+
+        <section class="manual-sec">
+          <h3>二、兵科・武器・移動力・射程一覧表</h3>
+          <div class="table-scroll">
+            <table class="manual-table">
+              <thead>
+                <tr>
+                  <th>兵科（代表部隊）</th>
+                  <th>装備</th>
+                  <th>移動 / 射程</th>
+                  <th>得意・弱点・制限</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>洋式歩兵</strong><br>伝習隊・桑名・津藩／薩摩</td>
+                  <td>ミニエー銃</td>
+                  <td>移動2 / 射程1〜2</td>
+                  <td>射撃戦と時刻合わせ連携に強い。竹藪・散兵戦◎。弾切れに注意。</td>
+                </tr>
+                <tr>
+                  <td><strong>混成藩兵</strong><br>会津藩本隊</td>
+                  <td>ゲベール銃・槍</td>
+                  <td>移動2 / 射程1</td>
+                  <td>近接防御最強クラス。遠距離砲火に脆く、市街では民家延焼に注意。</td>
+                </tr>
+                <tr>
+                  <td><strong>抜刀白兵隊</strong><br>新選組</td>
+                  <td>抜刀・短銃</td>
+                  <td><strong>移動3</strong> / 射程1</td>
+                  <td>最速機動でZOCの隙間を縫う裏取り・協同突撃が絶大。</td>
+                </tr>
+                <tr>
+                  <td><strong>洋式野砲隊</strong><br>幕府砲兵／御香宮砲兵</td>
+                  <td>四斤山砲等</td>
+                  <td>移動1 / <strong>射程2〜3</strong></td>
+                  <td>遠距離大火力。<strong>泥濘湿地は進入不可</strong>。白兵突撃に極端に脆い。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="manual-sec">
+          <h3>三、伝達手段・二隊協同作戦・TRPG補正判定</h3>
+          <div class="table-scroll">
+            <table class="manual-table">
+              <thead>
+                <tr>
+                  <th>手段</th>
+                  <th>文字数</th>
+                  <th>到着（源蔵／健太）</th>
+                  <th>効果</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>口頭伝令</strong></td>
+                  <td>〜60字</td>
+                  <td>今刻着 ／ 今刻着</td>
+                  <td>即着だが細部欠落。高独断隊のフライングや臆病隊の躊躇が起きやすい。</td>
+                </tr>
+                <tr>
+                  <td><strong>書状（封蝋）</strong></td>
+                  <td>〜150字</td>
+                  <td>次刻着 ／ <strong>今刻着</strong></td>
+                  <td>総督直筆の花押入り書状。<strong>統制ボーナス（+10）</strong>＆暴走・フライング抑制。</td>
+                </tr>
+                <tr>
+                  <td><strong>小荷駄隊</strong></td>
+                  <td>〜100字</td>
+                  <td>次刻着 ／ <strong>今刻着</strong></td>
+                  <td><strong>弾薬+45%補給＆信頼+8</strong>＋書状同等の統制ボーナス（+10）。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ul style="margin-top:8px;">
+            <li><strong>TRPG式・補正判定</strong>：<code>（1d100素出目 ＋ 補正合計）≧ 目標値</code> で成否を決定（坂道突撃 -10、竹藪防御 +8、書状統制 +10、側面挟撃 +12 等）。AI自由裁定モードでは奇策ボーナスも乗る！</li>
+            <li><strong>二隊協同作戦（時刻合わせ連携）</strong>：2部隊へ同じ刻（例：「第4刻に連携・支援」）の命令を噛み合わせると<strong>二隊協同 +15 ＆ クリティカル範囲拡大（素出目85+で大成功！）</strong>が発動する。</li>
+            <li><strong>敗者の余興（和歌）</strong>：金品を賭けぬ粋な勝負の掟に従い、敗北（または不徳勝利）時は和紙短冊へ辞世の和歌を一首詠む。</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="modal-foot">
+        <span class="small muted">※『軍議卓』シリーズ ── 高等予備学校OB会館 改訂版準拠</span>
+        <button class="btn-primary" id="btn-close-manual-foot">盤面へ戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル④：動的ロード特典アーカイブ（OB会館 軍学同好会 手引書） -->
+  <div class="modal-backdrop hidden" id="modal-archive" role="dialog" aria-modal="true" aria-label="完走特典手引書">
+    <div class="modal-card modal-wide manual-card">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">完走特典 ── 高等予備学校OB会館・軍学同好会 編</span>
+          <h2>📘 『軍議卓』手引書 ＆ 鳥羽伏見戦史補遺</h2>
+        </div>
+        <button class="btn-icon" id="btn-close-archive">✕</button>
+      </div>
+      <div id="archive-body" class="manual-body"></div>
+      <div class="modal-foot">
+        <span class="small muted">※同一ブラウザで姉妹作を完走していると追加メモが解禁されます</span>
+        <button class="btn-primary" id="btn-close-archive-foot">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル⑤：OB会館・戦績帳 ＆ 迷和歌コレクション -->
+  <div class="modal-backdrop hidden" id="modal-records" role="dialog" aria-modal="true" aria-label="OB会館 戦績帳と和歌コレクション">
+    <div class="modal-card modal-wide manual-card">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">高等予備学校OB会館・パーラー備忘録</span>
+          <h2>🏆 OB会館・戦績帳 ＆ 迷和歌コレクション</h2>
+        </div>
+        <button class="btn-icon" id="btn-close-records">✕</button>
+      </div>
+      <div id="records-body" class="manual-body"></div>
+      <div class="modal-foot">
+        <span class="small muted">※戦績と短冊の記録はこのブラウザへ自動保存されます</span>
+        <button class="btn-primary" id="btn-close-records-foot">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- スクリプト読み込み（G2共通基盤・責務完全分離・キャッシュバスター統一・archive.jsは動的ロード） -->
+  <script src="js/utils.js?v=20261227v100"></script>
+  <script src="js/config.js?v=20261227v100"></script>
+  <script src="js/online.js?v=20261227v100"></script>
+  <script src="js/hex.js?v=20261227v100"></script>
+  <script src="js/data.js?v=20261227v100"></script>
+  <script src="js/gms.js?v=20261227v100"></script>
+  <script src="js/storage.js?v=20261227v100"></script>
+  <script src="js/audio.js?v=20261227v100"></script>
+  <script src="js/events.js?v=20261227v100"></script>
+  <script src="js/combat.js?v=20261227v100"></script>
+  <script src="js/state.js?v=20261227v100"></script>
+  <script src="js/arbiter.js?v=20261227v100"></script>
+  <script src="js/render.js?v=20261227v100"></script>
+  <script src="js/ui.js?v=20261227v100"></script>
+  <script src="js/main.js?v=20261227v100"></script>
+</body>
+</html>
