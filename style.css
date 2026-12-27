@@ -784,7 +784,7 @@ textarea {
   padding: 10px 16px;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -1219,10 +1219,42 @@ button {
   display: none;
 }
 
+/* PC 2カラム時の共通ターン進行フッター（右カラム下部に配置） */
+@media (min-width: 921px) {
+  .table-layout > .turn-footer {
+    grid-column: 2;
+    border: 1px solid var(--wood-border);
+    border-radius: 10px;
+  }
+}
+
 /* レスポンシブ（スマホ縦画面対応） */
 @media (max-width: 920px) {
   body {
     padding-bottom: 112px;
+  }
+
+  .top-bar {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .brand-title {
+    font-size: 0.94rem;
+  }
+
+  .brand-sub {
+    font-size: 0.68rem;
+  }
+
+  .top-status {
+    gap: 4px;
+  }
+
+  .top-status .pill,
+  .top-status .btn-icon {
+    padding: 4px 7px;
+    font-size: 0.72rem;
   }
 
   .table-layout {

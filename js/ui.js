@@ -296,7 +296,7 @@ window.Gungi.UI = (function () {
 
     const unitSel = document.getElementById('sel-target-unit');
     const prevUnit = unitSel.value;
-    const aliveUnits = state.truth.playerUnits.filter((u) => u.strength > 0);
+    const aliveUnits = state.truth.playerUnits.filter((u) => u.strength > 0 && !u.routed);
     const usedUnitIds = state.draftDispatches.map((d) => d.targetUnitId);
     unitSel.innerHTML = aliveUnits
       .map((u) => {
@@ -550,6 +550,7 @@ window.Gungi.UI = (function () {
   function renderAarModal(state, onComposeWaka) {
     const end = state.ending;
     if (!end) return;
+    const gm = (GMs && GMs.find((g) => g.id === state.gmId)) || GMs[0];
 
     document.getElementById('aar-headline').textContent = end.headline;
 
@@ -667,11 +668,11 @@ window.Gungi.UI = (function () {
         </div>
         <div class="aar-score-box">
           <div class="aar-score-label">徳（とく）評価</div>
-          <div class="aar-score-val">${end.virtue}（${esc(end.virtueRank)}）</div>
+          <div class="aar-score-val">${Number(end.virtue) || 0}（${esc(end.virtueRank)}）</div>
         </div>
         <div class="aar-score-box">
           <div class="aar-score-label">幕府軍 残存率</div>
-          <div class="aar-score-val">${end.survivalRate}%</div>
+          <div class="aar-score-val">${Number(end.survivalRate) || 0}%</div>
         </div>
       </div>
 
@@ -710,7 +711,7 @@ window.Gungi.UI = (function () {
     const meta = Storage.loadMeta();
     const tsu = meta.tsuBranches || [];
     const badge = (ok, label) =>
-      `<span class="mod-chip ${ok ? 'mod-pos' : ''}" style="padding:3px 8px; font-size:0.78rem;">${ok ? '✅' : '⬜'} ${label}</span>`;
+      `<span class="mod-chip ${ok ? 'pos' : ''}" style="padding:4px 9px; font-size:0.8rem; ${ok ? 'background:#14532d; color:#f0fdf4; border:1px solid #166534;' : 'background:#e8dcc0; color:#5c452d; border:1px solid #bfa77a;'}">${ok ? '✅' : '⬜'} ${label}</span>`;
 
     const wakaList = (meta.wakaCollection || []).length
       ? (meta.wakaCollection || [])

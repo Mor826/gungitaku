@@ -13,9 +13,10 @@ window.Gungi.Events = (function () {
     return out;
   }
 
-  // 第4刻：桑名藩（京都所司代）増援 ／ 第5刻：津藩（藤堂家）の「戦況×徳」3分岐
+  // 第4刻：桑名藩（京都所司代）増援 ／ 第5刻：津藩（藤堂家）の「戦況×徳」3分岐（GM口調分岐対応）
   function evaluateReinforcements(state, nextTurn) {
     const events = [];
+    const isKuroki = state.gmId === 'kuroki';
 
     // 第4刻：桑名藩・雷神隊が幕府方援軍として千両松(C4)へ急行到着
     if (nextTurn === 4 && !state.flags.kuwanaArrived) {
@@ -35,8 +36,9 @@ window.Gungi.Events = (function () {
         id: 'kuwana_arrive',
         side: 'player',
         unit: newUnit,
-        gmLine:
-          '「おおっ、第4刻の定時イベントだぞ次郎！ 京都所司代・松平定敬殿の精鋭『桑名藩・雷神隊（200名・移動3）』が千両松（C4）まで強行軍で駆けつけたぞ！ 前線の穴を塞ぐもよし、本陣の守りに回すもよしだ！」',
+        gmLine: isKuroki
+          ? '「第4刻の定時増援だ、次郎。京都所司代・桑名藩『雷神隊（200名・移動3）』が千両松（C4）へ予定通り到着した。戦線の間隙を補填するか、反攻へ投入するか計算して運用しろ。」'
+          : '「おおっ、第4刻の定時イベントだぞ次郎！ 京都所司代・松平定敬殿の精鋭『桑名藩・雷神隊（200名・移動3）』が千両松（C4）まで強行軍で駆けつけたぞ！ 前線の穴を塞ぐもよし、本陣の守りに回すもよしだ！」',
         secretLine: '【増援】第4刻：桑名藩・雷神隊がC4（千両松）へ急行到着。幕府軍の指揮下へ編入。'
       });
     }
@@ -48,7 +50,7 @@ window.Gungi.Events = (function () {
         aliveP.reduce((s, u) => s + u.strength, 0) /
         Math.max(1, state.truth.playerUnits.reduce((s, u) => s + u.maxStrength, 0));
       const enemyNearHq = state.truth.enemyUnits.some(
-        (e) => e.strength > 0 && Hex.distance(e.hex, Data.SCENARIO.hqHex) <= 2
+        (e) => e.strength > 0 && !e.routed && Hex.distance(e.hex, Data.SCENARIO.hqHex) <= 2
       );
 
       if (state.virtue >= 58 && pRate >= 0.45 && !enemyNearHq) {
@@ -70,8 +72,9 @@ window.Gungi.Events = (function () {
           side: 'player',
           tsuResult: 'ally',
           unit: newUnit,
-          gmLine:
-            '「おっと次郎、第5刻の津藩（藤堂家）去就判定だ！ ……おおっ、これまでの采配の『徳』が高く戦線も崩れてねえ！ 津藩が『公儀に大義・仁徳あり』と山崎口から伏見街道を急行し、中書島（D5）へ駆けつけたぞ！！」',
+          gmLine: isKuroki
+            ? '「第5刻・津藩（藤堂家）の去就判定……ふむ、これまでの『徳』指標と戦線維持率が基準を上回っているな。藤堂勢が公儀の仁徳を評価し、中書島（D5）へ急行合流したぞ。」'
+            : '「おっと次郎、第5刻の津藩（藤堂家）去就判定だ！ ……おおっ、これまでの采配の『徳』が高く戦線も崩れてねえ！ 津藩が『公儀に大義・仁徳あり』と山崎口から伏見街道を急行し、中書島（D5）へ駆けつけたぞ！！」',
           secretLine: `【増援：津藩】徳(${state.virtue})高＆戦線維持により、津藩・藤堂勢が幕府方援軍としてD5（中書島）へ急行参戦！`
         });
       } else if (state.virtue <= 42 || pRate < 0.38 || enemyNearHq) {
@@ -89,8 +92,9 @@ window.Gungi.Events = (function () {
           side: 'enemy',
           tsuResult: 'betray',
           unit: newEnemy,
-          gmLine:
-            '「うわっ、第5刻の津藩（藤堂家）去就判定……マズいぞ次郎！！ これまでの手荒な戦いか戦線の劣勢を見て、山崎口（A5）の津藩が薩長方へ寝返りやがった！ 淀城本陣の南西側面が危ないぞ！！」',
+          gmLine: isKuroki
+            ? '「第5刻・津藩（藤堂家）の去就判定……期待値通り最悪の分岐を引いたな、次郎。徳の低下または戦線劣勢を見て、山崎口（A5）の津藩が薩長方へ寝返った。淀城南西側面の防衛が急務だ。」'
+            : '「うわっ、第5刻の津藩（藤堂家）去就判定……マズいぞ次郎！！ これまでの手荒な戦いか戦線の劣勢を見て、山崎口（A5）の津藩が薩長方へ寝返りやがった！ 淀城本陣の南西側面が危ないぞ！！」',
           secretLine: `【増援：津藩裏切り】徳(${state.virtue})低下または戦線劣勢により、津藩が薩長方へ寝返り！A5（山崎口）から淀城(A3)側面を急襲。`
         });
       } else {
@@ -100,8 +104,9 @@ window.Gungi.Events = (function () {
           side: 'none',
           tsuResult: 'neutral',
           unit: null,
-          gmLine:
-            '「第5刻、山崎口に控えていた津藩（藤堂家）だが……うーん、戦況も徳も決め手に欠けて『日和見・静観』を決め込んだぞ。敵にも味方にも付かず様子見だな！」',
+          gmLine: isKuroki
+            ? '「第5刻・山崎口の津藩（藤堂家）だが……戦況と徳の評価がいずれも閾値の中間に収まったため『日和見・静観』を選択した。増援・裏切りともに発生なしだ。」'
+            : '「第5刻、山崎口に控えていた津藩（藤堂家）だが……うーん、戦況も徳も決め手に欠けて『日和見・静観』を決め込んだぞ。敵にも味方にも付かず様子見だな！」',
           secretLine: `【増援：津藩静観】徳(${state.virtue})・戦況ともに中庸のため、津藩は日和見を選択し参戦せず。`
         });
       }
@@ -110,19 +115,21 @@ window.Gungi.Events = (function () {
     return events;
   }
 
-  // 命令文から「指定刻」と「二隊協同（連携）意図」を解析
-  function parseCoopIntent(orderText, nextTurn) {
+  // 命令文から「指定刻」と「二隊協同（連携）意図」を解析（暴発・永続発動防止）
+  function parseCoopIntent(orderText, nextTurn, isNewlyDelivered) {
     const text = String(orderText || '');
-    const coopRe = /(連携|協同|支援|援護|挟撃|合わせ|同時|合図|呼応|挟み)/;
-    const hasCoopWord = coopRe.test(text);
+    // 「支援」「援護」単体では砲兵初期命令等で暴発するため、明示的な協同語または他隊名併記を要求
+    const explicitCoopRe = /(連携|協同|挟撃|同時|合図|呼応|挟み|合わせて)/;
+    const namedSupportRe = /(伝習|会津|新選|砲兵|桑名|津藩).{0,10}(支援|援護)|(支援|援護).{0,10}(伝習|会津|新選|砲兵|桑名|津藩)/;
+    const hasCoopWord = explicitCoopRe.test(text) || namedSupportRe.test(text);
 
-    // 「第4刻」「4刻」「次刻」などを抽出
+    // 「第4刻」「4刻」「次刻」などを抽出（相対語は新規配達刻のみ有効とし永続発動を防止）
     let targetTurn = null;
     const mNum = text.match(/第?([1-8])刻/);
     if (mNum) {
       targetTurn = parseInt(mNum[1], 10);
     } else if (text.includes('次刻') || text.includes('今刻')) {
-      targetTurn = nextTurn;
+      targetTurn = isNewlyDelivered ? nextTurn : -1;
     }
 
     return {
@@ -133,15 +140,16 @@ window.Gungi.Events = (function () {
     };
   }
 
-  // 2部隊連動（協同作戦）の成否判定（unitId -> { status: 'coop'|'failed'|'none', partnerName }）
+  // 2部隊連動（協同作戦）の成否判定（成立済み協同を他隊のfailedで上書きしないよう保護）
   function evaluateCooperation(playerUnits, plannedHexes, nextTurn, deliveredByUnit) {
     const result = {};
-    const active = playerUnits.filter((u) => u.strength > 0);
+    const active = playerUnits.filter((u) => u.strength > 0 && !u.routed);
     const intents = {};
 
     for (const u of active) {
-      const ord = deliveredByUnit[u.id] ? deliveredByUnit[u.id].text : u.currentOrder;
-      intents[u.id] = parseCoopIntent(ord, nextTurn);
+      const isNew = Boolean(deliveredByUnit[u.id]);
+      const ord = isNew ? deliveredByUnit[u.id].text : u.currentOrder;
+      intents[u.id] = parseCoopIntent(ord, nextTurn, isNew);
       result[u.id] = { status: 'none', partnerName: '' };
     }
 
@@ -154,15 +162,13 @@ window.Gungi.Events = (function () {
         const hexA = plannedHexes[a.id] || a.hex;
         const hexB = plannedHexes[b.id] || b.hex;
         const dist = Hex.distance(hexA, hexB);
-        // 距離3以内（互いに同一敵へ射程・突撃が届く範囲）なら協同成立！
         if (dist <= 3) {
-          // ただし片方が極端に臆病（胆力35以下）かつ口頭伝令だと躊躇して連携不発のリスク
           const aShy = (a.traits?.courage ?? 50) <= 35 && (!deliveredByUnit[a.id] || deliveredByUnit[a.id].mode === 'oral');
           const bShy = (b.traits?.courage ?? 50) <= 35 && (!deliveredByUnit[b.id] || deliveredByUnit[b.id].mode === 'oral');
           if (aShy && !bShy) {
-            result[b.id] = { status: 'failed', partnerName: a.name };
+            if (result[b.id].status !== 'coop') result[b.id] = { status: 'failed', partnerName: a.name };
           } else if (bShy && !aShy) {
-            result[a.id] = { status: 'failed', partnerName: b.name };
+            if (result[a.id].status !== 'coop') result[a.id] = { status: 'failed', partnerName: b.name };
           } else {
             result[a.id] = { status: 'coop', partnerName: b.name };
             result[b.id] = { status: 'coop', partnerName: a.name };

@@ -13,12 +13,12 @@ window.Gungi.Render = (function () {
   let replayTurn = null; // null=現在刻、1〜8=衝立比較リプレイ対象刻
   let drawnPieces = [];
 
-  // 主要街道・間道ネットワーク定義（視覚的に繋がりを把握しやすくする）
+  // 主要街道・間道ネットワーク定義（全セグメントがodd-q距離1の隣接ヘックス経由）
   const MAIN_ROADS = [
-    // 鳥羽街道（淀城→淀小橋→鳥羽街道西→赤池→小枝橋→城南宮）
-    ['A3', 'B2', 'C1', 'D1', 'E1', 'F1', 'G1', 'H1', 'I1'],
-    // 伏見・淀堤街道（淀城→淀南口→淀堤→千両松→中書島→伏見南→京橋→伏見奉行所→御香宮坂→御香宮）
-    ['A3', 'A4', 'B4', 'C4', 'D5', 'E5', 'F5', 'G5', 'G4', 'H4', 'I4'],
+    // 鳥羽街道（淀城→淀小橋→下鳥羽→鳥羽街道西→赤池→小枝橋→城南宮）
+    ['A3', 'B2', 'C2', 'C1', 'D1', 'E1', 'F1', 'G1', 'H1', 'I1'],
+    // 伏見・淀堤街道（淀城→淀南口→淀堤→千両松→中書島西→中書島→伏見南→京橋→伏見奉行所→御香宮坂→御香宮）
+    ['A3', 'A4', 'B4', 'C4', 'D4', 'D5', 'E5', 'F5', 'G5', 'G4', 'H4', 'I4'],
     // 山崎口への連絡街道
     ['A4', 'A5']
   ];
@@ -428,19 +428,21 @@ window.Gungi.Render = (function () {
           ctx.fillText('竹藪', x, y + Hex.HEX_R - 10);
         }
 
-        // [本][要][敵]バッジ
+        // [本][要][敵]バッジ（六角形の内側に収まる座標）
         if (cell.isHq || cell.isKeyPoint || cell.isEnemyBase) {
           const bText = cell.isHq ? '本' : cell.isKeyPoint ? '要' : '敵';
           const bColor = cell.isHq ? '#4a3219' : cell.isKeyPoint ? '#b45309' : '#991b1b';
+          const bx = x + 22;
+          const by = y - 22;
           ctx.fillStyle = bColor;
           ctx.beginPath();
-          ctx.arc(x + Hex.HEX_R - 13, y - Hex.HEX_R + 14, 8.5, 0, Math.PI * 2);
+          ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#fff8eb';
           ctx.font = 'bold 9.5px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(bText, x + Hex.HEX_R - 13, y - Hex.HEX_R + 14);
+          ctx.fillText(bText, bx, by);
         }
 
         ctx.restore();

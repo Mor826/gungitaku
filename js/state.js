@@ -294,10 +294,39 @@ window.Gungi.State = (function () {
       }
     }
 
-    // 2. Ground Truth のユニット更新（ZOC＆BFS到達可能ヘックスで厳格バリデーション！）
+    // 2. Ground Truth のユニット更新（ターン開始スナップショット基準で全隊同時検証→一括反映！）
     const updates = Array.isArray(rawResult.unit_updates) ? rawResult.unit_updates : [];
     const allUnits = [...state.truth.playerUnits, ...state.truth.enemyUnits];
+    const snapshotPlayers = state.truth.playerUnits.map((u) => ({ ...u }));
+    const snapshotEnemies = state.truth.enemyUnits.map((e) => ({ ...e }));
+    const approvedMoves = {};
 
+    // パス1：ターン開始時スナップショットに対して到達可能性を検証（逐次ミューテーションによる誤却下を根絶）
+    for (const upd of updates) {
+      const unit = allUnits.find((u) => u.id === upd.id);
+      if (!unit || unit.strength <= 0 || unit.routed) continue;
+
+      const targetHex = upd.hex || upd.node;
+      if (targetHex && targetHex !== unit.hex) {
+        const isPlayer = state.truth.playerUnits.some((p) => p.id === unit.id);
+        const snapUnit = (isPlayer ? snapshotPlayers : snapshotEnemies).find((x) => x.id === unit.id) || unit;
+        const reachable = Hex.getReachableHexes(
+          snapUnit,
+          Data.HEX_MAP,
+          isPlayer ? snapshotEnemies : snapshotPlayers,
+          isPlayer ? snapshotPlayers : snapshotEnemies
+        );
+        if (reachable.some((r) => r.hex === targetHex)) {
+          approvedMoves[unit.id] = targetHex;
+        } else {
+          validationNotes.push(
+            `[補正] ${unit.name}の到達不可移動(${unit.hex}→${targetHex})を却下し現在地留置`
+          );
+        }
+      }
+    }
+
+    // パス2：検証済み移動と損耗・士気・弾薬・信頼を一括適用
     for (const upd of updates) {
       const unit = allUnits.find((u) => u.id === upd.id);
       if (!unit) continue;
@@ -306,22 +335,8 @@ window.Gungi.State = (function () {
         continue;
       }
 
-      const targetHex = upd.hex || upd.node;
-      if (targetHex && targetHex !== unit.hex) {
-        const isPlayer = state.truth.playerUnits.some((p) => p.id === unit.id);
-        const reachable = Hex.getReachableHexes(
-          unit,
-          Data.HEX_MAP,
-          isPlayer ? state.truth.enemyUnits : state.truth.playerUnits,
-          isPlayer ? state.truth.playerUnits : state.truth.enemyUnits
-        );
-        if (reachable.some((r) => r.hex === targetHex)) {
-          unit.hex = targetHex;
-        } else {
-          validationNotes.push(
-            `[補正] ${unit.name}の到達不可移動(${unit.hex}→${targetHex})を却下し現在地留置`
-          );
-        }
+      if (approvedMoves[unit.id]) {
+        unit.hex = approvedMoves[unit.id];
       }
 
       const strDelta = Utils.clamp(

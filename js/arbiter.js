@@ -485,15 +485,15 @@ ${gm.personaPrompt}
     const plannedPlayerHexes = {};
     const playerMeta = {};
 
-    // 1. 味方部隊のZOC込み移動先決定
+    // 1. 味方部隊のZOC込み移動先決定（潰走・壊滅部隊は除外）
     for (const u of state.truth.playerUnits) {
-      if (u.strength <= 0) continue;
+      if (u.strength <= 0 || u.routed) continue;
       const incoming = orderByUnit[u.id];
       const activeOrder = incoming ? incoming.text : u.currentOrder;
       const isFormalOrder = Boolean(incoming && (incoming.mode === 'letter' || incoming.mode === 'supply'));
       const tr = u.traits || { courage: 50, ambition: 50, autonomy: 50, modernTactics: 50, benevolence: 50 };
       const reach = Hex.getReachableHexes(u, Data.HEX_MAP, state.truth.enemyUnits, state.truth.playerUnits);
-      const coopIntent = Events.parseCoopIntent(activeOrder, tx.nextTurn);
+      const coopIntent = Events.parseCoopIntent(activeOrder, tx.nextTurn, Boolean(incoming));
 
       let targetHex = pickTargetHexFromOrder(u, activeOrder, reach);
       let actionLabel = targetHex !== u.hex ? `${Data.HEX_MAP[targetHex]?.name || targetHex}へ機動` : '陣地維持・警戒';
@@ -524,28 +524,45 @@ ${gm.personaPrompt}
     // 2. 二隊協同作戦の判定
     const coopMap = Events.evaluateCooperation(state.truth.playerUnits, plannedPlayerHexes, tx.nextTurn, orderByUnit);
 
-    // 3. 敵ドクトリンに基づく目標指向＆隙間突破AI
+    // 3. 敵ドクトリンに基づく目標指向＆隙間突破AI（往復ループ防止＋敵前線陣地防衛引き返し対応）
     const plannedEnemyHexes = {};
     const docId = state.enemyDoctrine?.id || 'flank_marsh';
+    const alivePlayersNow = state.truth.playerUnits.filter((u) => u.strength > 0 && !u.routed);
+    const threatI1 = alivePlayersNow.some((u) => Hex.distance(u.hex, 'I1') <= 2);
+    const threatI4 = alivePlayersNow.some((u) => Hex.distance(u.hex, 'I4') <= 2);
+    const i1Guarded = state.truth.enemyUnits.some((e) => e.strength > 0 && !e.routed && e.hex === 'I1');
+    const i4Guarded = state.truth.enemyUnits.some((e) => e.strength > 0 && !e.routed && e.hex === 'I4');
+
     for (const e of state.truth.enemyUnits) {
-      if (e.strength <= 0) continue;
+      if (e.strength <= 0 || e.routed) continue;
       const reach = Hex.getReachableHexes(e, Data.HEX_MAP, state.truth.playerUnits, state.truth.enemyUnits);
+      const curCol = Hex.parseId(e.hex)?.c ?? 8;
       let goal = 'A3';
       if (e.id === 'E_TSU') {
         goal = 'A3'; // 津藩裏切りは淀城本陣の南西側面へ直行！
       } else if (e.id === 'E_ARTY') {
         goal = e.hex; // 高台砲陣を維持
       } else if (e.id === 'E_SATSUMA') {
-        goal = docId === 'fushimi_siege' ? 'G4' : 'G1';
-        if (e.hex === 'G1') goal = 'E1';
-        if (e.hex === 'E1') goal = 'A3';
-      } else if (e.id === 'E_CHOSHU') {
-        if (docId === 'flank_marsh') {
-          goal = Hex.distance(e.hex, 'E3') > 0 && tx.nextTurn <= 3 ? 'E3' : 'A3';
-        } else if (docId === 'toba_hammer') {
-          goal = 'E1';
+        // 城南宮（I1）が無人で幕府軍が迫っている場合は防衛引き返し（3刻無血強奪対策）
+        if (threatI1 && !i1Guarded && e.hex !== 'I1') {
+          goal = 'I1';
+        } else if (docId === 'fushimi_siege') {
+          goal = curCol > 6 ? 'G4' : 'A3';
         } else {
-          goal = 'G4';
+          // 列座標（x基準）で進行段階を判定し、F1足止め時のG1↔F1往復ループを根絶
+          if (curCol > 6) goal = 'G1';
+          else if (curCol > 4) goal = 'E1';
+          else goal = 'A3';
+        }
+      } else if (e.id === 'E_CHOSHU') {
+        if (threatI4 && !i4Guarded && e.hex !== 'I4') {
+          goal = 'I4';
+        } else if (docId === 'flank_marsh') {
+          goal = curCol > 4 && tx.nextTurn <= 4 ? 'E3' : 'A3';
+        } else if (docId === 'toba_hammer') {
+          goal = curCol > 4 ? 'E1' : 'A3';
+        } else {
+          goal = curCol > 6 ? 'G4' : 'A3';
         }
       }
       // ZOCを避けて隙間から目標へ近づくヘックスを優先選択
@@ -569,7 +586,7 @@ ${gm.personaPrompt}
     }
 
     for (const u of state.truth.playerUnits) {
-      if (u.strength <= 0) continue;
+      if (u.strength <= 0 || u.routed) continue;
       const { activeOrder, incoming, isFormalOrder, actionLabel, tr } = playerMeta[u.id];
       const targetHex = plannedPlayerHexes[u.id];
       const effAmmo = supplyUnitIds.has(u.id)
@@ -595,10 +612,10 @@ ${gm.personaPrompt}
       const isCoop = built.isCoop;
 
       const enemiesInRange = simEnemies.filter(
-        (e) => e.strength > 0 && Hex.distance(targetHex, e.hex) <= (u.rangeMax || 1)
+        (e) => e.strength > 0 && !e.routed && Hex.distance(targetHex, e.hex) <= (u.rangeMax || 1)
       );
       const threatenedByEnemies = simEnemies.filter(
-        (e) => e.strength > 0 && e.ammo > 0 && Hex.distance(e.hex, targetHex) <= (e.rangeMax || 1)
+        (e) => e.strength > 0 && !e.routed && e.ammo > 0 && Hex.distance(e.hex, targetHex) <= (e.rangeMax || 1)
       );
 
       const roll = nextRoll();
@@ -626,10 +643,10 @@ ${gm.personaPrompt}
 
       const morDelta = result === 'CRIT' ? 10 : result === 'SUCCESS' ? 3 : result === 'FAIL' ? -6 : -14;
 
-      // 徳の増減（無限徳稼ぎ防止：民家配慮は市街地または隣接ヘックスかつ初回のみ＋1刻上限+3）
-      if (supplyUnitIds.has(u.id)) {
+      // 徳の増減（小荷駄スパム防止：弾薬90%未満への補給のみ＋民家配慮は市街地近傍初回のみ＋不徳は独立判定）
+      if (supplyUnitIds.has(u.id) && u.ammo < 90) {
         virtueDelta += 3;
-        virtueReason = '前線部隊へ小荷駄隊を派遣し兵站と士気を支えた';
+        virtueReason = '弾薬を消耗した前線部隊へ小荷駄隊を派遣し兵站を支えた';
       } else if (
         /(民家|延焼|救援|避難|保護)/.test(activeOrder) &&
         Combat.isNearCivilianArea(targetHex) &&
@@ -640,7 +657,8 @@ ${gm.personaPrompt}
         civilianVirtueThisTurn += 3;
         state.flags.civilianVirtueAwardedUnits.push(u.id);
         virtueReason = `${u.short}が市街地近傍で民家延焼の回避・保護に配慮した`;
-      } else if (/(玉砕|焼き払|無差別)/.test(activeOrder)) {
+      }
+      if (/(玉砕|焼き払|無差別)/.test(activeOrder)) {
         virtueDelta -= 6;
         virtueReason = '無謀な玉砕や市街への強硬策を命じた';
       }
@@ -810,6 +828,7 @@ ${gm.personaPrompt}
   return {
     getApiStorageMode,
     getApiKey,
+    hasApiKey: () => Boolean(getApiKey()),
     setApiKey,
     getModel,
     setModel,

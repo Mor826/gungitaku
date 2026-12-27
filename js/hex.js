@@ -6,12 +6,12 @@ window.Gungi.Hex = (function () {
   const ROWS = 5; // 1..5
   const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
 
-  // 描画レイアウト（860x540 Canvasに余白込みで綺麗に収まる flat-top ヘックス）
-  const HEX_R = 44;
-  const ORIGIN_X = 82;
-  const ORIGIN_Y = 86;
-  const DX = HEX_R * 1.5;               // 66px
-  const DY = Math.sqrt(3) * HEX_R;      // 約76.2px
+  // 描画レイアウト（860x540 Canvasに左右均等・余白最適化で収まる flat-top ヘックス）
+  const HEX_R = 48;
+  const ORIGIN_X = 142;
+  const ORIGIN_Y = 82;
+  const DX = HEX_R * 1.5;               // 72px
+  const DY = Math.sqrt(3) * HEX_R;      // 約83.1px
 
   function idFromCR(c, r) {
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;

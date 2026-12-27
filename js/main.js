@@ -64,10 +64,11 @@ window.Gungi = window.Gungi || {};
     if (Online) {
       Online.trackEvent('game_start', {
         gm: state.gmId,
-        mode: Arbiter.hasApiKey() ? 'gemini' : 'standard'
+        mode: Boolean(Arbiter.getApiKey()) ? 'gemini' : 'standard'
       });
     }
     state.phase = 'PLAYING';
+    switchSideTab('log');
     renderAll();
     await executeTurnTransaction();
   }
@@ -117,6 +118,10 @@ window.Gungi = window.Gungi || {};
     const text = document.getElementById('txt-order').value.trim();
 
     if (!text) return;
+    if (state.draftDispatches.some((d) => d.targetUnitId === targetUnitId)) {
+      alert('この部隊には今刻すでに伝令を控えています。別の部隊を選ぶか、控えを取り消してから送り直してください。');
+      return;
+    }
     const delay = State.computeDispatchDelay(mode, messengerId);
     if (state.turn + 1 + delay > state.maxTurns) return;
 
@@ -259,7 +264,7 @@ window.Gungi = window.Gungi || {};
   async function openArchiveLazy() {
     Audio.playKoma();
     try {
-      await Utils.loadScriptOnce('js/archive.js?v=20261227v100');
+      await Utils.loadScriptOnce('js/archive.js?v=20261227v101');
       if (window.Gungi.Archive) window.Gungi.Archive.open();
     } catch (err) {
       alert(`特典資料の読み込みに失敗しました: ${err.message}`);
@@ -451,6 +456,8 @@ window.Gungi = window.Gungi || {};
       reader.onload = () => {
         try {
           state = Storage.importJSON(String(reader.result || ''));
+          Render.setShowTruthOverlay(false);
+          Render.setReplayTurn(null);
           document.getElementById('modal-settings').classList.add('hidden');
           switchSideTab('log');
           renderAll();
@@ -587,6 +594,12 @@ window.Gungi = window.Gungi || {};
       state = saved;
       switchSideTab('log');
       renderAll();
+      // セーブ再開時は最初のユーザー操作でBGMを開始
+      const resumeBgmOnce = () => {
+        Audio.startBgm();
+        document.removeEventListener('pointerdown', resumeBgmOnce);
+      };
+      document.addEventListener('pointerdown', resumeBgmOnce, { once: true });
     } else {
       startNewGame('takase');
     }
