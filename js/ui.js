@@ -7,8 +7,19 @@ window.Gungi.UI = (function () {
 
   function renderHeader(state) {
     const label = Data.SCENARIO.turnLabels[state.turn] || `第${state.turn}刻`;
-    document.getElementById('turn-label').textContent = label;
+    const diffTag = state.difficulty === 'hard' ? ' 🔥激戦' : '';
+    document.getElementById('turn-label').textContent = `${label}${diffTag}`;
     document.getElementById('pill-turn').textContent = `刻：${state.turn} / ${state.maxTurns}`;
+
+    const btnNorm = document.getElementById('btn-diff-normal');
+    const btnHard = document.getElementById('btn-diff-hard');
+    if (btnNorm && btnHard) {
+      const isHard = state.difficulty === 'hard';
+      btnNorm.style.borderColor = isHard ? '' : '#fbbf24';
+      btnNorm.style.background = isHard ? '' : 'rgba(251, 191, 36, 0.22)';
+      btnHard.style.borderColor = isHard ? '#ef4444' : '';
+      btnHard.style.background = isHard ? 'rgba(220, 38, 38, 0.28)' : '';
+    }
 
     const modePill = document.getElementById('pill-mode');
     const apiKey = Arbiter.getApiKey();
@@ -642,14 +653,32 @@ window.Gungi.UI = (function () {
     }
 
     const secretSummary = state.secretLogs
-      .map(
-        (l) => `
+      .map((l) => {
+        const erChips = (l.enemySecretRolls || [])
+          .map((r) => {
+            const tag =
+              r.result === 'CRIT'
+                ? '🔥大成功!'
+                : r.result === 'FUMBLE'
+                  ? '💥大失敗!'
+                  : r.result === 'SUCCESS'
+                    ? '成功'
+                    : '失敗';
+            const cls = r.result === 'CRIT' ? 'neg' : r.result === 'FUMBLE' ? 'pos' : '';
+            return `<span class="mod-chip ${cls}" style="margin:2px 4px 2px 0;">${esc(r.short || r.actor)}：出目${Number(r.roll) || 0}（${tag}）</span>`;
+          })
+          .join('');
+        const erRow = erChips
+          ? `<div style="margin:4px 0 6px;"><span class="small" style="color:#fbbf24; font-weight:700;">🎲 衝立裏の薩長ダイス：</span>${erChips}</div>`
+          : '';
+        return `
         <div class="debug-turn-block">
           <h4>第${l.turn}刻の真相</h4>
+          ${erRow}
           <ul>${l.entries.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
         </div>
-      `
-      )
+      `;
+      })
       .join('');
 
     document.getElementById('aar-body').innerHTML = `
@@ -735,8 +764,8 @@ window.Gungi.UI = (function () {
             <div class="aar-score-val">${meta.clearedCount || 0} 卓</div>
           </div>
           <div class="aar-score-box">
-            <div class="aar-score-label">勝利 / 高徳勝利</div>
-            <div class="aar-score-val">${meta.winCount || 0}勝 / 仁徳${meta.highVirtueWins || 0}</div>
+            <div class="aar-score-label">勝利 / 高徳 / 激戦</div>
+            <div class="aar-score-val">${meta.winCount || 0}勝 / 仁徳${meta.highVirtueWins || 0} / 🔥${meta.hardWins || 0}</div>
           </div>
           <div class="aar-score-box">
             <div class="aar-score-label">最高『徳』記録</div>

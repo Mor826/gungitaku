@@ -18,11 +18,12 @@ window.Gungi = window.Gungi || {};
     UI.renderDebugDrawer(state);
   }
 
-  function startNewGame(gmId) {
+  function startNewGame(gmId, difficulty) {
     Storage.clear();
     Render.setShowTruthOverlay(false);
     Render.setReplayTurn(null);
-    state = State.createInitialState(gmId || (state ? state.gmId : 'takase'));
+    const diff = difficulty || (state ? state.difficulty : 'normal') || 'normal';
+    state = State.createInitialState(gmId || (state ? state.gmId : 'takase'), diff);
     UI.renderBriefingPane(state, handleApplyPreset, false);
     document.getElementById('modal-aar').classList.add('hidden');
     renderAll();
@@ -64,6 +65,7 @@ window.Gungi = window.Gungi || {};
     if (Online) {
       Online.trackEvent('game_start', {
         gm: state.gmId,
+        difficulty: state.difficulty || 'normal',
         mode: Boolean(Arbiter.getApiKey()) ? 'gemini' : 'standard'
       });
     }
@@ -264,7 +266,7 @@ window.Gungi = window.Gungi || {};
   async function openArchiveLazy() {
     Audio.playKoma();
     try {
-      await Utils.loadScriptOnce('js/archive.js?v=20261227v101');
+      await Utils.loadScriptOnce('js/archive.js?v=20261227v110');
       if (window.Gungi.Archive) window.Gungi.Archive.open();
     } catch (err) {
       alert(`特典資料の読み込みに失敗しました: ${err.message}`);
@@ -324,6 +326,17 @@ window.Gungi = window.Gungi || {};
         }
         renderAll();
       }
+    });
+
+    document.getElementById('btn-diff-normal').addEventListener('click', () => {
+      if (!state || state.phase !== 'BRIEFING' || state.difficulty === 'normal') return;
+      Audio.playKoma();
+      startNewGame(state.gmId, 'normal');
+    });
+    document.getElementById('btn-diff-hard').addEventListener('click', () => {
+      if (!state || state.phase !== 'BRIEFING' || state.difficulty === 'hard') return;
+      Audio.playKoma();
+      startNewGame(state.gmId, 'hard');
     });
 
     document.getElementById('btn-toggle-map-mode').addEventListener('click', () => {

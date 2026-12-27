@@ -112,6 +112,53 @@ window.Gungi.Events = (function () {
       }
     }
 
+    // 第6刻：土佐藩（迅衝隊）の日和見去就判定（通常戦・激戦の両方で発生、激戦ほど参戦条件が厳しい）
+    if (nextTurn === 6 && !state.flags.tosaDecided) {
+      const aliveP = state.truth.playerUnits.filter((u) => u.strength > 0);
+      const pRate =
+        aliveP.reduce((s, u) => s + u.strength, 0) /
+        Math.max(1, state.truth.playerUnits.reduce((s, u) => s + u.maxStrength, 0));
+      const enemyNearHq = state.truth.enemyUnits.some(
+        (e) => e.strength > 0 && !e.routed && Hex.distance(e.hex, Data.SCENARIO.hqHex) <= 2
+      );
+      const isHard = state.difficulty === 'hard';
+      const tosaJoinsEnemy = isHard
+        ? state.virtue < 65 || pRate < 0.62 || enemyNearHq
+        : state.virtue < 52 || pRate < 0.50 || enemyNearHq;
+
+      if (tosaJoinsEnemy) {
+        const def = Data.REINFORCEMENTS.TOSA_ENEMY;
+        const newEnemy = {
+          ...def,
+          hex: def.startHex,
+          strength: def.maxStrength,
+          statusNote: '洛南街道より後出し参戦！',
+          routed: false
+        };
+        events.push({
+          id: 'tosa_enemy',
+          side: 'enemy',
+          tosaResult: 'enemy',
+          unit: newEnemy,
+          gmLine: isKuroki
+            ? '「第6刻・土佐藩（迅衝隊）の去就判定……ふむ、ここまで日和見を決め込んでいた土佐勢が、戦況の傾きと徳の不足を見て洛南街道（I2）から薩長方へ後出し参戦したぞ。終盤の火力比が厳しくなったな。」'
+            : '「うわっ、第6刻の土佐藩（迅衝隊）去就判定だぞ次郎！！ ずっと様子見してた土佐の連中が、ここぞとばかりに洛南街道（I2）から薩長方へ後出し参戦しやがった！ 終盤の総力戦になるぞ！」',
+          secretLine: `【増援：土佐藩参戦】${isHard ? '激戦基準' : '通常基準'}（徳${state.virtue}・残存率${Math.round(pRate * 100)}%）により、日和見していた土佐藩・迅衝隊(200名)がI2（洛南街道）から薩長方へ参戦！`
+        });
+      } else {
+        events.push({
+          id: 'tosa_neutral',
+          side: 'none',
+          tosaResult: 'neutral',
+          unit: null,
+          gmLine: isKuroki
+            ? '「第6刻・土佐藩の去就判定……おお、公儀の『徳』と戦線維持率が極めて高いな。日和見していた土佐藩は勝ち目なしと判断し、ついに動かず静観を継続したぞ。」'
+            : '「おっと第6刻、ずっと日和見してた土佐藩だが……幕府軍の堂々たる戦ぶりと『徳』に呑まれて、ついに動かず静観のまま引っ込みやがったぞ！ 見事な抑止力だな、次郎！」',
+          secretLine: `【増援：土佐藩静観】高徳(${state.virtue})＆優勢維持(${Math.round(pRate * 100)}%)により、土佐藩は日和見のまま動かず。`
+        });
+      }
+    }
+
     return events;
   }
 

@@ -24,8 +24,9 @@ window.Gungi.State = (function () {
     return Math.max(0, baseDelay - speedBonus);
   }
 
-  function createInitialState(gmId) {
+  function createInitialState(gmId, difficulty) {
     const selectedGm = GMs.find((g) => g.id === gmId) || GMs[0];
+    const diffMode = difficulty === 'hard' ? 'hard' : 'normal';
     const doctrine =
       Data.ENEMY_DOCTRINES[Math.floor(Math.random() * Data.ENEMY_DOCTRINES.length)];
 
@@ -41,7 +42,11 @@ window.Gungi.State = (function () {
       routed: false
     }));
 
-    const enemyUnits = Data.ENEMY_UNITS.map((e) => ({
+    const enemyDefs =
+      diffMode === 'hard'
+        ? [...Data.ENEMY_UNITS, Data.REINFORCEMENTS.SATSUMA_YUGEKI]
+        : [...Data.ENEMY_UNITS];
+    const enemyUnits = enemyDefs.map((e) => ({
       ...e,
       hex: e.startHex,
       strength: e.maxStrength,
@@ -79,6 +84,16 @@ window.Gungi.State = (function () {
         isManual: false
       }
     ];
+    if (diffMode === 'hard') {
+      playerMapEnemies.push({
+        id: 'EST_YUGEKI',
+        label: '薩遊？',
+        hex: 'I5',
+        reportedTurn: 0,
+        estimateText: '桃山高台（I5）に薩摩遊撃隊らしき機動部隊（激戦）',
+        isManual: false
+      });
+    }
 
     const enma = {};
     for (const u of playerUnits) enma[u.id] = { tags: [], memo: '' };
@@ -89,6 +104,7 @@ window.Gungi.State = (function () {
       turn: 0,
       maxTurns: Config.MAX_TURNS,
       gmId: selectedGm.id,
+      difficulty: diffMode,
       virtue: 50,
       virtueLog: [],
       enemyDoctrine: doctrine,
@@ -96,6 +112,8 @@ window.Gungi.State = (function () {
         kuwanaArrived: false,
         tsuDecided: false,
         tsuResult: null,
+        tosaDecided: false,
+        tosaResult: null,
         firstTurnGuideDismissed: false,
         civilianVirtueAwardedUnits: []
       },
@@ -263,6 +281,20 @@ window.Gungi.State = (function () {
             hex: ev.unit.hex,
             reportedTurn: state.turn,
             estimateText: '山崎口（A5）より津藩が裏切り砲撃！',
+            isManual: false
+          });
+        }
+      } else if (ev.id.startsWith('tosa_')) {
+        state.flags.tosaDecided = true;
+        state.flags.tosaResult = ev.tosaResult;
+        if (ev.side === 'enemy' && ev.unit) {
+          state.truth.enemyUnits.push(ev.unit);
+          state.playerMap.enemies.push({
+            id: `EST_TOSA_${state.turn}`,
+            label: '土佐！',
+            hex: ev.unit.hex,
+            reportedTurn: state.turn,
+            estimateText: '洛南街道（I2）より土佐藩・迅衝隊が薩長方へ後出し参戦！',
             isManual: false
           });
         }
@@ -494,6 +526,7 @@ window.Gungi.State = (function () {
       turn: state.turn,
       mode: rawResult._mode || 'gemini',
       entries: secretEntries,
+      enemySecretRolls: Array.isArray(rawResult.enemy_secret_rolls) ? rawResult.enemy_secret_rolls : [],
       virtueDelta,
       virtueReason: rawResult.virtue_reason || '',
       truthUnits: state.truth.playerUnits.map((u) => ({
@@ -587,7 +620,10 @@ window.Gungi.State = (function () {
   function finishGame(state, resultType, reason) {
     state.phase = 'ENDED';
     state.ending = buildEnding(state, resultType, reason);
-    Storage.recordEnd(resultType, state.virtue, { tsuResult: state.flags.tsuResult });
+    Storage.recordEnd(resultType, state.virtue, {
+      tsuResult: state.flags.tsuResult,
+      difficulty: state.difficulty || 'normal'
+    });
     if (state.ending.wakaOchi && state.ending.wakaOchi.startsWith('「')) {
       const gm = GMs.find((g) => g.id === state.gmId) || GMs[0];
       Storage.recordWaka(state.ending.wakaOchi, `${gm.name}（敗北GM）`, state.ending.headline);
@@ -596,7 +632,9 @@ window.Gungi.State = (function () {
       window.Gungi.Online.trackEvent('game_end', {
         result: resultType,
         virtue: state.virtue,
+        difficulty: state.difficulty || 'normal',
         tsu: state.flags.tsuResult || 'none',
+        tosa: state.flags.tosaResult || 'none',
         gm: state.gmId
       });
     }
@@ -705,7 +743,7 @@ window.Gungi.State = (function () {
     const gm = GMs.find((g) => g.id === state.gmId) || GMs[0];
     const lines = [];
     lines.push(`# ${Data.SCENARIO.title}（Ver ${Config.APP_VERSION}） ── プレイログ＆分析用ダンプ`);
-    lines.push(`- 進行：第${state.turn}刻 / ${state.maxTurns}刻（フェイズ：${state.phase}）`);
+    lines.push(`- 進行：第${state.turn}刻 / ${state.maxTurns}刻（フェイズ：${state.phase} ／ 難易度：${state.difficulty === 'hard' ? '激戦' : '通常戦'}）`);
     lines.push(`- GM：${gm.name}（${gm.badge}） ／ 敵ドクトリン：${state.enemyDoctrine?.name || '—'}`);
     if (state.ending) {
       lines.push(`- 結果：${state.ending.headline}（${state.ending.reason}）`);
@@ -760,6 +798,12 @@ window.Gungi.State = (function () {
       const sec = state.secretLogs.find((s) => s.turn === t);
       if (sec) {
         lines.push(`### 🔧 審判の秘密ログ ［${sec.mode}］（徳 ${sec.virtueDelta >= 0 ? '+' : ''}${sec.virtueDelta}：${sec.virtueReason || '—'}）`);
+        if (sec.enemySecretRolls && sec.enemySecretRolls.length) {
+          const erStr = sec.enemySecretRolls
+            .map((r) => `${r.actor}[${r.roll}/目標${r.threshold}→${r.result}]`)
+            .join(' / ');
+          lines.push(`- 🎲 衝立裏ロール（薩長）：${erStr}`);
+        }
         for (const e of sec.entries) lines.push(`- ${e}`);
       }
       const snap = (state.turnSnapshots || []).find((s) => s.turn === t);

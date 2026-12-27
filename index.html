@@ -13,7 +13,7 @@
   <meta name="twitter:image" content="https://mor826.github.io/gungitaku/og-image.jpg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2323170e'/%3E%3Cpolygon points='32,6 56,22 50,58 14,58 8,22' fill='%23f6eed8' stroke='%23c89b3c' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='26' font-weight='bold' fill='%2324180d' font-family='serif'%3E軍%3C/text%3E%3C/svg%3E" />
   <title>軍議卓：鳥羽伏見の戦い — 略式図上演習</title>
-  <link rel="stylesheet" href="style.css?v=20261227v101" />
+  <link rel="stylesheet" href="style.css?v=20261227v110" />
 </head>
 <body>
   <!-- 上部固定ヘッダー（OB会館卓上バー） -->
@@ -96,6 +96,14 @@
 
         <div class="first-turn-guide" style="margin-bottom:8px;">
           <span>💡 <strong>初めての方へ：</strong>迷ったら下の「作戦案プリセット」を1つ選び、そのまま一番下の<strong>「🎲 開戦する！」</strong>を押せばOKです！</span>
+        </div>
+
+        <div class="preset-bar" style="margin-bottom:6px;">
+          <span class="small">⚔️ 難易度：</span>
+          <div class="preset-buttons">
+            <button type="button" class="btn-small" id="btn-diff-normal">通常戦（薩長3隊）</button>
+            <button type="button" class="btn-small" id="btn-diff-hard">🔥 激戦（薩摩遊撃隊＋1・土佐厳格）</button>
+          </div>
         </div>
 
         <div class="preset-bar">
@@ -357,7 +365,7 @@
             <li><strong>勝利条件</strong>：敵前線陣地<strong>「城南宮（I1）」または「御香宮（I4）」を奪取（敵排除で即大勝）</strong>、あるいは第八刻終了時に要衝<strong>「小枝橋（G1）」と「伏見奉行所（G4）」の両方を確保</strong>する。</li>
             <li><strong>敗北条件</strong>：本陣<strong>「淀城（A3）」の陥落</strong>、または幕府軍全隊の総崩れ。</li>
             <li><strong>ZOC（支配領域）</strong>：部隊の周囲6ヘックスは支配領域（ZOC）となり、敵が進入すると足止めされる。戦線に隙間が空くと側面突破を許し、逆に敵を2方向から挟めば<strong>側面挟撃（+12）</strong>が乗る。</li>
-            <li><strong>中盤増援と「徳」</strong>：第四刻に<strong>桑名藩（雷神隊・移動3）</strong>が千両松（C4）へ急行到着。第五刻には<strong>津藩（藤堂家）</strong>がここまでの<strong>戦況と裏の『徳』評価</strong>に応じて「幕府方参戦（中書島D5へ急行）／静観／薩長方へ寝返り（山崎口A5）」の3通りに動く！</li>
+            <li><strong>中盤増援と「徳」</strong>：第四刻に<strong>桑名藩（雷神隊・移動3）</strong>が千両松（C4）へ急行到着。第五刻には<strong>津藩（藤堂家）</strong>が戦況と裏の『徳』で3分岐、さらに第六刻には日和見していた<strong>土佐藩（迅衝隊）</strong>が幕府劣勢・低徳を見て薩長方へ後出し参戦する！</li>
           </ul>
         </section>
 
@@ -489,20 +497,20 @@
   </div>
 
   <!-- スクリプト読み込み（G2共通基盤・責務完全分離・キャッシュバスター統一・archive.jsは動的ロード） -->
-  <script src="js/utils.js?v=20261227v101"></script>
-  <script src="js/config.js?v=20261227v101"></script>
-  <script src="js/online.js?v=20261227v101"></script>
-  <script src="js/hex.js?v=20261227v101"></script>
-  <script src="js/data.js?v=20261227v101"></script>
-  <script src="js/gms.js?v=20261227v101"></script>
-  <script src="js/storage.js?v=20261227v101"></script>
-  <script src="js/audio.js?v=20261227v101"></script>
-  <script src="js/events.js?v=20261227v101"></script>
-  <script src="js/combat.js?v=20261227v101"></script>
-  <script src="js/state.js?v=20261227v101"></script>
-  <script src="js/arbiter.js?v=20261227v101"></script>
-  <script src="js/render.js?v=20261227v101"></script>
-  <script src="js/ui.js?v=20261227v101"></script>
-  <script src="js/main.js?v=20261227v101"></script>
+  <script src="js/utils.js?v=20261227v110"></script>
+  <script src="js/config.js?v=20261227v110"></script>
+  <script src="js/online.js?v=20261227v110"></script>
+  <script src="js/hex.js?v=20261227v110"></script>
+  <script src="js/data.js?v=20261227v110"></script>
+  <script src="js/gms.js?v=20261227v110"></script>
+  <script src="js/storage.js?v=20261227v110"></script>
+  <script src="js/audio.js?v=20261227v110"></script>
+  <script src="js/events.js?v=20261227v110"></script>
+  <script src="js/combat.js?v=20261227v110"></script>
+  <script src="js/state.js?v=20261227v110"></script>
+  <script src="js/arbiter.js?v=20261227v110"></script>
+  <script src="js/render.js?v=20261227v110"></script>
+  <script src="js/ui.js?v=20261227v110"></script>
+  <script src="js/main.js?v=20261227v110"></script>
 </body>
 </html>

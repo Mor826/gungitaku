@@ -133,7 +133,7 @@ window.Gungi.Data = (function () {
         '第三刻（戌の刻・夜戦突入）',
         '第四刻（亥の刻・桑名藩到着）',
         '第五刻（子の刻・津藩の去就）',
-        '第六刻（丑の刻・疲弊と動揺）',
+        '第六刻（丑の刻・土佐藩の去就）',
         '第七刻（寅の刻・黎明の決戦）',
         '第八刻（卯の刻・勝敗の行方）'
       ],
@@ -273,6 +273,36 @@ window.Gungi.Data = (function () {
         morale: 82,
         ammo: 100,
         doctrine: '山崎口（A5）から淀城（A3）の無防備な南西側面へ奇襲砲撃＆急襲を仕掛ける！'
+      },
+      SATSUMA_YUGEKI: {
+        id: 'E_SATSUMA_YUGEKI',
+        name: '薩摩藩・遊撃隊',
+        short: '薩遊',
+        weapon: 'ミニエー銃・機動遊撃（移動3・射程2）',
+        unitType: 'infantry',
+        movePoints: 3,
+        rangeMax: 2,
+        isArtillery: false,
+        startHex: 'I5',
+        maxStrength: 180,
+        morale: 90,
+        ammo: 100,
+        doctrine: '桃山高台（I5）から伏見南翼（G5・F5）へ鋭く食い込み、幕府右翼を崩す激戦モード専用精鋭！'
+      },
+      TOSA_ENEMY: {
+        id: 'E_TOSA',
+        name: '土佐藩・迅衝隊',
+        short: '土佐',
+        weapon: 'スナイドル銃・精鋭歩兵（移動2・射程2）',
+        unitType: 'infantry',
+        movePoints: 2,
+        rangeMax: 2,
+        isArtillery: false,
+        startHex: 'I2',
+        maxStrength: 200,
+        morale: 88,
+        ammo: 100,
+        doctrine: '第6刻まで日和見を続けた後、洛南街道（I2）より薩長方へ後出し参戦！鳥羽・竹田方面へ雪崩れ込む。'
       }
     },
 

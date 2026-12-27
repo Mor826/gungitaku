@@ -72,6 +72,7 @@ window.Gungi.Storage = {
         clearedCount: 0,
         winCount: 0,
         highVirtueWins: 0,
+        hardWins: 0,
         endings: [],
         tsuBranches: [],
         wakaCollection: [],
@@ -84,6 +85,7 @@ window.Gungi.Storage = {
         clearedCount: 0,
         winCount: 0,
         highVirtueWins: 0,
+        hardWins: 0,
         endings: [],
         tsuBranches: [],
         wakaCollection: [],
@@ -96,9 +98,11 @@ window.Gungi.Storage = {
   recordEnd(resultType, virtue, extra) {
     const meta = this.loadMeta();
     const isWin = resultType === 'VICTORY' || resultType === 'MAJOR_VICTORY';
+    const isHardWin = Boolean(isWin && extra && extra.difficulty === 'hard');
     meta.clearedCount = (meta.clearedCount || 0) + 1;
     if (isWin) meta.winCount = (meta.winCount || 0) + 1;
     if (isWin && virtue >= 60) meta.highVirtueWins = (meta.highVirtueWins || 0) + 1;
+    if (isHardWin) meta.hardWins = (meta.hardWins || 0) + 1;
     meta.archiveUnlocked = true; // 1回完走で特典アーカイブ解放（ライト勢にも優しい設計）
     if (resultType && !meta.endings.includes(resultType)) meta.endings.push(resultType);
     if (extra && extra.tsuResult && !meta.tsuBranches.includes(extra.tsuResult)) {
@@ -120,9 +124,10 @@ window.Gungi.Storage = {
         gungitaku: { cleared: false, highVirtue: false }
       };
       const st = raw ? Object.assign({}, base, JSON.parse(raw)) : base;
-      st.gungitaku = Object.assign({ cleared: false, highVirtue: false }, st.gungitaku, {
+      st.gungitaku = Object.assign({ cleared: false, highVirtue: false, hard: false }, st.gungitaku, {
         cleared: Boolean((st.gungitaku && st.gungitaku.cleared) || isWin),
         highVirtue: Boolean((st.gungitaku && st.gungitaku.highVirtue) || (isWin && virtue >= 60)),
+        hard: Boolean((st.gungitaku && st.gungitaku.hard) || isHardWin),
         updatedAt: Date.now()
       });
       localStorage.setItem(this.MULTIVERSE_KEY, JSON.stringify(st));

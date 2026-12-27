@@ -101,7 +101,31 @@ window.Gungi.Arbiter = (function () {
   }
 
   // Gemini API 用プロンプト構築（45ヘックスZOC・TRPG補正・2部隊協同・インジェクション防御）
-  function buildPrompts(state, tx, diceSeeds, reinforcementEvents) {
+  // 衝立裏（GMスクリーン裏）の薩長軍シークレット1d100ロールを生成（激戦モードは目標値48に強化）
+  function rollEnemySecretDice(state, diceSeeds, startIdx) {
+    let idx = startIdx || 0;
+    const threshold = state.difficulty === 'hard' ? 48 : 55;
+    const rolls = [];
+    for (const e of state.truth.enemyUnits) {
+      if (e.strength <= 0 || e.routed) continue;
+      const roll = diceSeeds[idx++ % diceSeeds.length];
+      let result = roll >= threshold ? 'SUCCESS' : 'FAIL';
+      if (roll >= Config.DICE.CRIT_MIN) result = 'CRIT';
+      else if (roll <= Config.DICE.FUMBLE_MAX) result = 'FUMBLE';
+      rolls.push({
+        id: e.id,
+        actor: e.name,
+        short: e.short,
+        hex: e.hex,
+        roll,
+        threshold,
+        result
+      });
+    }
+    return rolls;
+  }
+
+  function buildPrompts(state, tx, diceSeeds, reinforcementEvents, enemySecretRolls) {
     const gm = GMs.find((g) => g.id === state.gmId) || GMs[0];
     const unitViews = State.computeUnitViews(state);
 
@@ -155,7 +179,8 @@ ${gm.personaPrompt}
    - 【重要】「ファンブル」「大失敗」と呼んでよいのは素出目1〜5（result === "FUMBLE"）の時のみ！ 素出目6以上で目標未達の場合は「失敗」「不発」と描写し、絶対にファンブルと呼ばないこと。
    - 【重要】ペイロードの waka_mention_count が 1 以上の場合、今刻の gm_narration では「和歌」「馬術」への言及・茶化しを一切行わないこと（1戦につき最大1回まで）。
 3. 二隊協同作戦（時刻合わせ連携）：base_modifiers に「二隊協同」が含まれる場合、その部隊は isCoop: true とし、素出目85以上でクリティカル（大成功）となる。GM実況でも連携が決まった熱さを大いに盛り上げること！
-4. ダブルブラインド厳守：dice_rolls（卓上オープンロール）に含めてよいのは「幕府軍（味方部隊）および味方伝令の判定」のみ。薩長軍の判定はGMスクリーン裏で処理し dice_rolls には絶対に含めないこと。
+4. ダブルブラインド厳守：dice_rolls（卓上オープンロール）に含めてよいのは「幕府軍（味方部隊）および味方伝令の判定」のみ。薩長軍の判定（ペイロードの enemy_secret_rolls）はGMスクリーン裏（衝立の裏）の処理とし、dice_rolls には絶対に含めないこと。
+   - 【衝立裏の匂わせ演出】enemy_secret_rolls の中に CRIT（95+）や FUMBLE（5-）がある刻は、gm_narration の末尾に「（衝立の裏でダイスが転がる音……）おいおい、向こうさんがとんでもない目を出しやがったぞ……！」のように**具体的な出目数値・部隊名・位置は一切バラさず**雰囲気だけ匂わせること（終戦後の答え合わせの伏線になる！）。また敵CRIT時は損害増・敵FUMBLE時は敵の失策や損害減として戦況へ反映すること。
 5. 5軸隠しパラメータ（traits）× 信頼度（trust）と伝令特性を報告書へ反映し、残弾の定性サイン（余裕／心許なし／弾切れ寸前）を自然に含めること。
    - 【伝令所見】は「熟練早馬・源蔵」が運ぶ報告にのみ付けること（健太や常備伝令には絶対に付けない）。
    - 報告書本文（text）の中に「（※実際には〜）」のようなメタ解説・種明かしを絶対に書かないこと（真相は arbiter_secret_log にのみ書く）。
@@ -222,11 +247,13 @@ ${gm.personaPrompt}
       turn: tx.nextTurn,
       turnLabel: Data.SCENARIO.turnLabels[tx.nextTurn] || `第${tx.nextTurn}刻`,
       maxTurns: state.maxTurns,
+      difficulty: state.difficulty === 'hard' ? 'hard（激戦：薩摩遊撃隊あり・敵攻勢強化）' : 'normal（通常戦）',
       weather: state.truth.weather,
       waka_mention_count: wakaMentionCount,
       enemyDoctrine: state.enemyDoctrine,
       reinforcementNotes: (reinforcementEvents || []).map((e) => e.secretLine),
       dice_seeds: diceSeeds,
+      enemy_secret_rolls: enemySecretRolls || [],
       player_units_truth: state.truth.playerUnits
         .filter((u) => u.strength > 0)
         .map((u) => {
@@ -564,6 +591,22 @@ ${gm.personaPrompt}
         } else {
           goal = curCol > 6 ? 'G4' : 'A3';
         }
+      } else if (e.id === 'E_SATSUMA_YUGEKI') {
+        // 激戦専用・薩摩遊撃隊：I4脅威時は防衛引き返し、通常は伏見南翼（G4/G5→C4→A3）を機動突破
+        if (threatI4 && !i4Guarded && e.hex !== 'I4') {
+          goal = 'I4';
+        } else if (curCol > 6) {
+          goal = 'G4';
+        } else if (curCol > 3) {
+          goal = 'C4';
+        } else {
+          goal = 'A3';
+        }
+      } else if (e.id === 'E_TOSA') {
+        // 第6刻後出し参戦・土佐藩迅衝隊：I2から小枝橋(G1)または竹田間道(E3)→淀城へ雪崩れ込む
+        if (curCol > 6) goal = 'G1';
+        else if (curCol > 4) goal = 'E3';
+        else goal = 'A3';
       }
       // ZOCを避けて隙間から目標へ近づくヘックスを優先選択
       let bestHex = e.hex;
@@ -740,27 +783,63 @@ ${gm.personaPrompt}
       });
     }
 
-    // 5. 敵の更新（交戦ダメージのみ適用）
+    // 5. 衝立裏（GMスクリーン裏）の薩長シークレットロール＆敵の更新
+    const enemySecretRolls = rollEnemySecretDice(state, diceSeeds, seedIdx);
+    const enemyCritUnits = [];
+    const enemyFumbleUnits = [];
+
     for (const e of state.truth.enemyUnits) {
       if (e.strength <= 0) continue;
-      const dmg = damageToEnemies[e.id] || 0;
+      let dmg = damageToEnemies[e.id] || 0;
       const eHex = plannedEnemyHexes[e.id] || e.hex;
-      const engaged = state.truth.playerUnits.some(
-        (u) => u.strength > 0 && Hex.distance(eHex, plannedPlayerHexes[u.id] || u.hex) <= (e.rangeMax || 1)
+      const sr = enemySecretRolls.find((r) => r.id === e.id);
+      const engagedPlayers = state.truth.playerUnits.filter(
+        (u) => u.strength > 0 && !u.routed && Hex.distance(eHex, plannedPlayerHexes[u.id] || u.hex) <= (e.rangeMax || 1)
       );
+      const engaged = engagedPlayers.length > 0;
+
+      let extraMorale = 0;
+      if (sr) {
+        if (sr.result === 'CRIT') {
+          enemyCritUnits.push(sr);
+          extraMorale += 8;
+          // 敵大成功：射程内の幕府部隊へ追加損耗！
+          if (engaged) {
+            const victim = engagedPlayers[0];
+            const vUpd = unitUpdates.find((x) => x.id === victim.id);
+            if (vUpd) vUpd.strengthDelta -= 14;
+            secretLogs.push(`【衝立裏ロール】${e.name}：出目${sr.roll}（大成功！）→ ${victim.short}へ猛攻（追加損耗-14）！`);
+          } else {
+            secretLogs.push(`【衝立裏ロール】${e.name}：出目${sr.roll}（大成功！）→ 機動・陣形立て直しに成功！`);
+          }
+        } else if (sr.result === 'FUMBLE') {
+          enemyFumbleUnits.push(sr);
+          dmg += 10; // 敵自損・誤射混乱
+          extraMorale -= 10;
+          if (engaged) {
+            const lucky = engagedPlayers[0];
+            const lUpd = unitUpdates.find((x) => x.id === lucky.id);
+            if (lUpd && lUpd.strengthDelta < 0) lUpd.strengthDelta = Math.min(0, lUpd.strengthDelta + 10);
+            secretLogs.push(`【衝立裏ロール】${e.name}：出目${sr.roll}（大失敗！）→ 装填ミス・混乱により自損-10＆攻撃不発！`);
+          } else {
+            secretLogs.push(`【衝立裏ロール】${e.name}：出目${sr.roll}（大失敗！）→ 行軍中に隊列が乱れ士気低下！`);
+          }
+        }
+      }
+
       unitUpdates.push({
         id: e.id,
         hex: eHex,
         strengthDelta: -dmg,
-        moraleDelta: dmg >= 25 ? -8 : dmg > 0 ? -2 : 1,
+        moraleDelta: (dmg >= 25 ? -8 : dmg > 0 ? -2 : 1) + extraMorale,
         ammoDelta: engaged ? -10 : 0,
-        statusNote: dmg > 0 ? '交戦・損耗' : '前進・迂回中'
+        statusNote: sr?.result === 'CRIT' ? '猛攻・好機！' : sr?.result === 'FUMBLE' ? '混乱・失策！' : dmg > 0 ? '交戦・損耗' : '前進・迂回中'
       });
     }
 
     secretLogs.push(`【敵ドクトリン】${state.enemyDoctrine?.name}：${state.enemyDoctrine?.desc}（※標準裁定）`);
 
-    // 6. TRPG風・補正内訳を読み上げるGM実況
+    // 6. TRPG風・補正内訳を読み上げるGM実況（＋衝立裏の匂わせ演出）
     const spotlight =
       diceRolls.find((r) => r.isCoop && r.result === 'CRIT') ||
       diceRolls.find((r) => r.result === 'CRIT') ||
@@ -800,9 +879,25 @@ ${gm.personaPrompt}
       }
     }
 
+    // 衝立裏の薩長ダイスで大成功／大失敗が出た時だけ、数値は伏せてTRPGらしく匂わせる
+    if (enemyCritUnits.length > 0) {
+      narrations.push(
+        gm.id === 'takase'
+          ? '「……（衝立の裏でダイスが転がる音）……うわっ、おい次郎、向こうさんがとんでもねえ目を出しやがったぞ！ 中身は秘密だが、前線に覚悟しとけよ……！」'
+          : '「……（衝立の裏でダイスを振る音）……ほう、薩長側の裏ロールで極めて稀な上振れ（大成功領域）が出たな。詳細は終戦後に開けるが、警戒を強めた方がいい。」'
+      );
+    } else if (enemyFumbleUnits.length > 0) {
+      narrations.push(
+        gm.id === 'takase'
+          ? '「……（衝立の裏でコロコロ……）……へっ、どうやら向こうさんで何かデカいヘマをやらかしたみてえだな！ 細かいことは衝立の裏だが、今のうちだぞ次郎！」'
+          : '「……（衝立の裏でダイスを振る音）……ふむ、薩長側の裏判定で痛恨の下振れが発生したな。戦場の霧の向こうで混乱が起きている可能性が高い。」'
+      );
+    }
+
     return {
       _mode: 'standard-offline',
       dice_rolls: diceRolls,
+      enemy_secret_rolls: enemySecretRolls,
       gm_narration: narrations,
       unit_updates: unitUpdates,
       virtue_delta: virtueDelta,
@@ -818,8 +913,17 @@ ${gm.personaPrompt}
 
     if (apiKey) {
       const primaryModel = getModel();
-      const { systemInstruction, userPrompt } = buildPrompts(state, tx, diceSeeds, reinforcementEvents);
-      return await callGeminiModel(apiKey, primaryModel, systemInstruction, userPrompt, onStatus);
+      const enemySecretRolls = rollEnemySecretDice(state, diceSeeds, 6);
+      const { systemInstruction, userPrompt } = buildPrompts(
+        state,
+        tx,
+        diceSeeds,
+        reinforcementEvents,
+        enemySecretRolls
+      );
+      const parsed = await callGeminiModel(apiKey, primaryModel, systemInstruction, userPrompt, onStatus);
+      parsed.enemy_secret_rolls = enemySecretRolls;
+      return parsed;
     }
     await new Promise((r) => setTimeout(r, 420));
     return resolveTurnStandard(state, tx, diceSeeds);
