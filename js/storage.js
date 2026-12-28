@@ -166,7 +166,8 @@ window.Gungi.Storage = {
       td: { cleared: false, hard: false },
       cic: { cleared: false, hard: false },
       labScale: { cleared: false, hard: false },
-      gungitaku: { cleared: false, highVirtue: false, hard: false }
+      gungitaku: { cleared: false, highVirtue: false, hard: false },
+      senbatsu: { cleared: false, won: false, champion: false }
     };
     try {
       const raw = localStorage.getItem(this.MULTIVERSE_KEY);
@@ -177,7 +178,8 @@ window.Gungi.Storage = {
         td: Object.assign({ cleared: false, hard: false }, p && p.td),
         cic: Object.assign({ cleared: false, hard: false }, p && p.cic),
         labScale: Object.assign({ cleared: false, hard: false }, p && p.labScale),
-        gungitaku: Object.assign({ cleared: false, highVirtue: false, hard: false }, p && p.gungitaku)
+        gungitaku: Object.assign({ cleared: false, highVirtue: false, hard: false }, p && p.gungitaku),
+        senbatsu: Object.assign({ cleared: false, won: false, champion: false }, p && p.senbatsu)
       };
     } catch (_e) {
       return empty;

@@ -1,4 +1,4 @@
-// 動的ロード専用・クリア特典アーカイブ『OB会館 軍学同好会 手引書＆戦史補遺』（Ver 1.1.1 大増量版）
+// 動的ロード専用・クリア特典アーカイブ『OB会館 軍学同好会 手引書＆戦史補遺』（Ver 1.1.3）
 window.Gungi = window.Gungi || {};
 
 window.Gungi.Archive = {
@@ -21,6 +21,17 @@ window.Gungi.Archive = {
         ? '<div class="archive-mv-note">🔗 <strong>『Tactical Command: CIC』完走メモ：</strong>もしあの夜に古法も秩序も一掃される急進的な変革が起きていたなら、遠い司令室で支持率と相対評価に追われる指揮官が生まれていたのかもしれない。</div>'
         : '';
 
+    const senbatsuNote =
+      mv.senbatsu && mv.senbatsu.cleared
+        ? `<div class="archive-mv-note">🔗 <strong>『選抜兵棋演習：武芸祭』出場メモ：</strong>${
+            mv.senbatsu.champion
+              ? '全国優勝の栄冠を手にした十五の秋。あの防音隔室で40文字の電文に命運を託した日々が、今こうして衝立越しにサイコロを転がす酒席の原点だ。'
+              : mv.senbatsu.won
+                ? '防音隔室で勝利をもぎ取った武芸祭の記憶。あの日の電文の遅延と霧の向こうの敵陣を思い出しながら、今宵は気楽に衝立を挟んでいる。'
+                : '武芸祭の防音隔室で、霧の向こうの敵陣に翻弄された十五の秋。悔しさも含めて、あの舞台がこの卓の原点である。'
+          }</div>`
+        : '';
+
     const modal = document.getElementById('modal-archive');
     const body = document.getElementById('archive-body');
     if (!modal || !body) return;
@@ -41,7 +52,7 @@ window.Gungi.Archive = {
       <div class="manual-sec">
         <h3>二、本式競技資料 ── 武芸祭競技規定 第四章：選抜兵棋演習（抜粋）</h3>
         <p class="small muted" style="margin-bottom:8px;">
-          ※母校・武州横浜伝習所付属高等予備学校の武芸祭で実施される本式競技の規定抜粋。地方放送中継では視聴者だけに「神の視点（中央電子沙盤）」が公開されるため、防音隔室内の生徒たちが40文字の早馬電文と伝達遅延に翻弄される様子が毎秋の風物詩となっている。
+          ※母校・武州横浜伝習所付属高等予備学校の武芸祭で実施される本式競技の規定抜粋。以下の<strong>全30刻制は本来の「長時間本戦規定」</strong>であり、元服試験などの公式・準公式の場ではこちらが用いられる。文化祭（武芸祭）の3試合トーナメントは日程の都合から、同規定を8〜12刻へ短縮した<strong>「トーナメント短縮版」</strong>で実施されるのが通例である。地方放送中継では視聴者だけに「神の視点（中央電子沙盤）」が公開されるため、防音隔室内の生徒たちが40文字の早馬電文と伝達遅延に翻弄される様子が毎秋の風物詩となっている。
         </p>
         <div class="api-guide-box" style="line-height:1.65;">
           <p><strong>【武州横浜伝習所付属高等予備学校 武芸祭競技規定 第四章（抄）】</strong></p>
@@ -55,7 +66,7 @@ window.Gungi.Archive = {
           会場中央の中央電子沙盤および放送中継画面には両軍の全兵力・正確位置・弾薬兵糧が表示されるが、出場生徒はこれを視認できない。本営盤には初期配置と正式報告が到達した敵情報のみが表示され、前線盤には担当翼の一定半径内のみが表示される。</p>
 
           <p><strong>第4条（試合時間および刻進行）</strong><br>
-          全30刻制（模擬戦内の48時間＝2日間に相当）。1刻あたりの制限時間は3分とする（①状況確認・伝令受領30秒 → ②作戦会議・命令記述2分 → ③審判団判定および中継盤反映30秒）。時間超過部隊は現状維持となる。</p>
+          全30刻制（模擬戦内の48時間＝2日間に相当）の<strong>長時間本戦規定</strong>。なお武芸祭のトーナメント戦では、1回戦8刻・2回戦10刻・決勝12刻へ短縮して運用される。1刻あたりの制限時間は3分とする（①状況確認・伝令受領30秒 → ②作戦会議・命令記述2分 → ③審判団判定および中継盤反映30秒）。時間超過部隊は現状維持となる。</p>
 
           <p><strong>第5条（伝令規定：「早馬電文制」）</strong><br>
           本営・前線間の通信は専用端末による電文または直筆書状の書影電送のみとし、<strong>1通最大40文字</strong>とする。1刻につき本営から各前線へ1通、各前線から本営へ1通まで。距離に応じ近距離1刻・遠距離悪路2刻の遅延が生じ、敵騎兵に連絡線を遮断された場合は着信せず（伝令討死扱い）となる。</p>
@@ -113,11 +124,12 @@ window.Gungi.Archive = {
         </p>
       </div>
 
-      ${ereNote}${tdNote}${labNote}${cicNote}
+      ${ereNote}${tdNote}${labNote}${cicNote}${senbatsuNote}
 
       <div class="manual-sec">
         <h3>七、姉妹作ポータル</h3>
         <ul class="small">
+          <li><a href="https://mor826.github.io/senbatsu-heiki-enshu/" target="_blank" rel="noopener noreferrer">選抜兵棋演習：武芸祭</a>（本作のルーツ・高等予備学校の本式競技／防音隔室ダブルブラインド兵棋演習）</li>
           <li><a href="https://mor826.github.io/taisei_ringi/" target="_blank" rel="noopener noreferrer">大政稟議 1840–1870</a>（幕末政争シミュレーション）</li>
           <li><a href="https://mor826.github.io/tactical-command-td/" target="_blank" rel="noopener noreferrer">Tactical Command (TD)</a>（後方警備基地・防衛シミュレーション）</li>
           <li><a href="https://mor826.github.io/lab-scale/" target="_blank" rel="noopener noreferrer">ラボ・スケール（LAB SCALE）</a>（化学メーカー中央研究所シミュレーション）</li>
