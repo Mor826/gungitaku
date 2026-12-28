@@ -166,8 +166,8 @@ window.Gungi.Events = (function () {
   function parseCoopIntent(orderText, nextTurn, isNewlyDelivered) {
     const text = String(orderText || '');
     // 「支援」「援護」単体では砲兵初期命令等で暴発するため、明示的な協同語または他隊名併記を要求
-    const explicitCoopRe = /(連携|協同|挟撃|同時|合図|呼応|挟み|合わせて)/;
-    const namedSupportRe = /(伝習|会津|新選|砲兵|桑名|津藩).{0,10}(支援|援護)|(支援|援護).{0,10}(伝習|会津|新選|砲兵|桑名|津藩)/;
+    const explicitCoopRe = /(連携|協同|挟撃|同時|合図|呼応|挟み|合わせ[て、]|歩調を合わせ)/;
+    const namedSupportRe = /(伝習|会津|新選|砲兵|桑名|津藩).{0,35}(支援|援護)|(支援|援護).{0,35}(伝習|会津|新選|砲兵|桑名|津藩)/;
     const hasCoopWord = explicitCoopRe.test(text) || namedSupportRe.test(text);
 
     // 「第4刻」「4刻」「次刻」などを抽出（相対語は新規配達刻のみ有効とし永続発動を防止）

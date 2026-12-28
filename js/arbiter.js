@@ -273,6 +273,7 @@ ${gm.personaPrompt}
             maxStrength: u.maxStrength,
             morale: u.morale,
             ammo: effAmmo,
+            routed: Boolean(u.routed),
             justSupplied: supplied,
             trust: supplied ? Math.min(100, (u.trust ?? 65) + 8) : (u.trust ?? 65),
             traits: u.traits,
@@ -298,6 +299,7 @@ ${gm.personaPrompt}
             strength: e.strength,
             morale: e.morale,
             ammo: e.ammo,
+            routed: Boolean(e.routed),
             doctrine: e.doctrine,
             reachableHexes: reach.map((r) => r.hex)
           };
@@ -555,8 +557,8 @@ ${gm.personaPrompt}
     const plannedEnemyHexes = {};
     const docId = state.enemyDoctrine?.id || 'flank_marsh';
     const alivePlayersNow = state.truth.playerUnits.filter((u) => u.strength > 0 && !u.routed);
-    const threatI1 = alivePlayersNow.some((u) => Hex.distance(u.hex, 'I1') <= 2);
-    const threatI4 = alivePlayersNow.some((u) => Hex.distance(u.hex, 'I4') <= 2);
+    const threatI1 = alivePlayersNow.some((u) => Hex.distance(u.hex, 'I1') <= 3);
+    const threatI4 = alivePlayersNow.some((u) => Hex.distance(u.hex, 'I4') <= 3);
     const i1Guarded = state.truth.enemyUnits.some((e) => e.strength > 0 && !e.routed && e.hex === 'I1');
     const i4Guarded = state.truth.enemyUnits.some((e) => e.strength > 0 && !e.routed && e.hex === 'I4');
 
@@ -570,8 +572,8 @@ ${gm.personaPrompt}
       } else if (e.id === 'E_ARTY') {
         goal = e.hex; // 高台砲陣を維持
       } else if (e.id === 'E_SATSUMA') {
-        // 城南宮（I1）が無人で幕府軍が迫っている場合は防衛引き返し（3刻無血強奪対策）
-        if (threatI1 && !i1Guarded && e.hex !== 'I1') {
+        // 城南宮（I1）に脅威が迫っている場合は在陣中も絶対固守、無人なら防衛引き返し（無血強奪対策）
+        if (threatI1 && (e.hex === 'I1' || !i1Guarded)) {
           goal = 'I1';
         } else if (docId === 'fushimi_siege') {
           goal = curCol > 6 ? 'G4' : 'A3';
@@ -582,7 +584,7 @@ ${gm.personaPrompt}
           else goal = 'A3';
         }
       } else if (e.id === 'E_CHOSHU') {
-        if (threatI4 && !i4Guarded && e.hex !== 'I4') {
+        if (threatI4 && (e.hex === 'I4' || !i4Guarded)) {
           goal = 'I4';
         } else if (docId === 'flank_marsh') {
           goal = curCol > 4 && tx.nextTurn <= 4 ? 'E3' : 'A3';
@@ -592,8 +594,8 @@ ${gm.personaPrompt}
           goal = curCol > 6 ? 'G4' : 'A3';
         }
       } else if (e.id === 'E_SATSUMA_YUGEKI') {
-        // 激戦専用・薩摩遊撃隊：I4脅威時は防衛引き返し、通常は伏見南翼（G4/G5→C4→A3）を機動突破
-        if (threatI4 && !i4Guarded && e.hex !== 'I4') {
+        // 激戦専用・薩摩遊撃隊：I4脅威時は在陣固守／防衛引き返し、通常は伏見南翼を機動突破
+        if (threatI4 && (e.hex === 'I4' || !i4Guarded)) {
           goal = 'I4';
         } else if (curCol > 6) {
           goal = 'G4';
@@ -689,8 +691,8 @@ ${gm.personaPrompt}
 
       const morDelta = result === 'CRIT' ? 10 : result === 'SUCCESS' ? 3 : result === 'FAIL' ? -6 : -14;
 
-      // 徳の増減（小荷駄スパム防止：弾薬90%未満への補給のみ＋民家配慮は市街地近傍初回のみ＋不徳は独立判定・理由結合）
-      if (supplyUnitIds.has(u.id) && u.ammo < 90) {
+      // 徳の増減（小荷駄スパム防止：弾薬70%以下への補給のみ＋民家配慮は市街地近傍初回のみ＋不徳は否定文脈除外で独立判定）
+      if (supplyUnitIds.has(u.id) && u.ammo <= 70) {
         virtueDelta += 3;
         virtueReasons.push(`${u.short}へ小荷駄隊を派遣し兵站を支えた`);
       } else if (
@@ -704,7 +706,9 @@ ${gm.personaPrompt}
         state.flags.civilianVirtueAwardedUnits.push(u.id);
         virtueReasons.push(`${u.short}が市街地近傍で民家延焼の回避・保護に配慮した`);
       }
-      if (/(玉砕|焼き払|無差別)/.test(activeOrder)) {
+      const hasNegatedBadWord =
+        /(無益な玉砕|(玉砕|焼き払|無差別).{0,6}(厳禁|禁止|避け|するな|せず|控え))/.test(activeOrder);
+      if (/(玉砕|焼き払|無差別)/.test(activeOrder) && !hasNegatedBadWord) {
         virtueDelta -= 6;
         virtueReasons.push(`${u.short}へ無謀な玉砕や市街への強硬策を命じた`);
       }
@@ -792,14 +796,14 @@ ${gm.personaPrompt}
     const enemyFumbleUnits = [];
 
     for (const e of state.truth.enemyUnits) {
-      if (e.strength <= 0) continue;
+      if (e.strength <= 0 || e.routed) continue;
       let dmg = damageToEnemies[e.id] || 0;
       const eHex = plannedEnemyHexes[e.id] || e.hex;
       const sr = enemySecretRolls.find((r) => r.id === e.id);
       const engagedPlayers = state.truth.playerUnits.filter(
         (u) => u.strength > 0 && !u.routed && Hex.distance(eHex, plannedPlayerHexes[u.id] || u.hex) <= (e.rangeMax || 1)
       );
-      const engaged = engagedPlayers.length > 0;
+      const engaged = engagedPlayers.length > 0 && e.ammo > 0;
 
       let extraMorale = 0;
       if (sr) {

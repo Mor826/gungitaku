@@ -1,8 +1,8 @@
-// ゲーム定数・Gemini API設定・バリデーション上限（Ver 1.1.1）
+// ゲーム定数・Gemini API設定・バリデーション上限（Ver 1.1.2）
 window.Gungi = window.Gungi || {};
 
 window.Gungi.Config = {
-  APP_VERSION: '1.1.1',
+  APP_VERSION: '1.1.2',
   GAME_URL: 'https://mor826.github.io/gungitaku/',
   MAX_TURNS: 8,
   MAX_MESSENGERS_PER_TURN: 2,

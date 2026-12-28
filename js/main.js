@@ -266,7 +266,7 @@ window.Gungi = window.Gungi || {};
   async function openArchiveLazy() {
     Audio.playKoma();
     try {
-      await Utils.loadScriptOnce('js/archive.js?v=20261227v111');
+      await Utils.loadScriptOnce('js/archive.js?v=20261227v112');
       if (window.Gungi.Archive) window.Gungi.Archive.open();
     } catch (err) {
       alert(`特典資料の読み込みに失敗しました: ${err.message}`);

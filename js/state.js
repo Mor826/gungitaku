@@ -422,7 +422,7 @@ window.Gungi.State = (function () {
 
     // 4. ダイス履歴（TRPG補正チップ対応＋敵ロール秘匿＋達成値＆成否再検証）
     const rawDiceRolls = Array.isArray(rawResult.dice_rolls) ? rawResult.dice_rolls : [];
-    const enemyActorRe = /(薩摩|長州|奇兵|御香宮|薩長|討幕|新政府|敵砲|裏切り)/;
+    const enemyActorRe = /(薩摩|長州|奇兵|御香宮|薩長|討幕|新政府|敵砲|裏切り|土佐|迅衝)/;
     const diceRolls = [];
 
     for (const r of rawDiceRolls) {
